@@ -19,6 +19,15 @@ async function getJSON(path) {
   return res.json();
 }
 
+const API_TIMEOUT_MS = 4000;
+
+// Sheet chậm hoặc lỗi mạng thì quay về JSON đóng gói, không chặn giao diện.
+function apiSignal() {
+  return typeof AbortSignal !== 'undefined' && AbortSignal.timeout
+    ? AbortSignal.timeout(API_TIMEOUT_MS)
+    : undefined;
+}
+
 function normalizeHexagrams(raw) {
   const list = Array.isArray(raw) ? raw : raw.list;
   if (!Array.isArray(list) || list.length !== 64) throw new Error('Dữ liệu quẻ không đủ 64');
@@ -58,7 +67,7 @@ export async function loadCore() {
   if (cfg.API_URL) {
     try {
       const url = `${cfg.API_URL}${cfg.API_URL.includes('?') ? '&' : '?'}action=all${cfg.API_TOKEN ? `&token=${encodeURIComponent(cfg.API_TOKEN)}` : ''}`;
-      const res = await fetch(url, { cache: 'no-cache' });
+      const res = await fetch(url, { cache: 'no-cache', signal: apiSignal() });
       if (!res.ok) throw new Error(`API ${res.status}`);
       const data = await res.json();
       if (!data.ok || !data.hexagrams) throw new Error(data.error || 'API trả dữ liệu rỗng');
@@ -121,7 +130,7 @@ export async function loadLines(hexId) {
   const url = apiUrl('lines', `&hex=${hexId}`);
   if (url) {
     try {
-      const res = await fetch(url, { cache: 'no-cache' });
+      const res = await fetch(url, { cache: 'no-cache', signal: apiSignal() });
       if (!res.ok) throw new Error(`API ${res.status}`);
       const data = await res.json();
       if (data.ok && data.lines) {

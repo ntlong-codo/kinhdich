@@ -1,12 +1,13 @@
 # Kinh Dịch 2027
 
-**Phiên bản:** v2027.2.1 · [GitHub Releases](../../releases)
+**Phiên bản:** v2027.3.0 · [GitHub Releases](../../releases)
 
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
 - Nhập **hai chuỗi** (số điện thoại, năm sinh, họ tên…) → một quẻ, có hào động và quẻ biến.
 - Nhập **một dãy** → thẻ "Luận một dãy" kiểu sim: tách đôi dãy (nửa đầu Ngoại, nửa sau Nội) cho quẻ chủ, hào động, quẻ biến, ngũ hành dãy theo số nút; kèm luận giải đầy đủ và bảng đối chiếu 15 phép (chia 64/128/384, cộng dồn, Leibniz, Hà Lạc, linh số 80/81…).
 - **Bàn Lục Hào** cho 64 quẻ: nạp giáp, lục thân, lục thú, thế/ứng, tuần không, vượng suy theo tháng lệnh, phục thần.
+- **Sơ đồ quẻ**: xem quẻ chủ cùng quẻ biến, đối ứng (đổi Nội/Ngoại), gương (đảo trong từng quái), tổng (lật sáu hào), và luận hào động theo 7 quy tắc Chu Hy kèm lời hào/thoán từ.
 - Lịch âm, can chi ngày/tháng/năm/giờ, tiết khí (múi giờ 7).
 - 384 hào từ, 43 chủ đề luận giải, 81 linh số, 60 hoa giáp.
 
@@ -31,6 +32,7 @@ assets/js/
   calendar.js    lịch âm, can chi, tiết khí, tuần không
   data.js        kho dữ liệu + nạp từ API/JSON
   liuyao.js      bàn Lục Hào (hào động, phục thần, quẻ biến)
+  sodo.js        sơ đồ quẻ (biến, đối ứng, gương, tổng) và quy tắc luận hào động
   numerology.js  15 phép số học, 2 chuỗi → quẻ
   compare.js     quan hệ giữa hai quẻ, biến đổi quẻ
   render.js      dựng HTML
@@ -117,7 +119,7 @@ window.KD_CONFIG = {
 };
 ```
 
-Khi có `API_URL`, site ưu tiên dữ liệu Sheet cho 64 quẻ, văn bản, chủ đề, linh số và **hào** (`action=lines&hex=…`); mất mạng/lỗi API thì tự quay về JSON trong repo. Huy hiệu nguồn ở header hiện `Sheet 2027` hoặc `JSON`.
+Khi có `API_URL`, site ưu tiên dữ liệu Sheet cho 64 quẻ, văn bản, chủ đề, linh số và **hào** (`action=lines&hex=…`); mất mạng/lỗi API thì tự quay về JSON trong repo. Mỗi lời gọi Sheet chờ tối đa 4 giây, quá hạn cũng dùng JSON để không chặn giao diện. Huy hiệu nguồn ở header hiện `Sheet 2027` hoặc `JSON`.
 
 Sau mỗi lần sửa code `.gs`, phải **Deploy → Manage deployments → Edit → New version** thì URL mới cập nhật.
 
@@ -195,11 +197,12 @@ Nếu GitHub Actions bị tắt: vào **Settings → Actions → General** bật
 ```bash
 npm test
 # hoặc
-node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs tests/version.test.mjs
+node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs tests/sodo.test.mjs tests/version.test.mjs
 ```
 
 - `engine.test.mjs`: 64 quẻ/bát cung, nạp giáp, lục thân, ngũ hành, lịch âm (Tết 2024/2025), can chi, tuần không, bàn Lục Hào, 15 phép số học, quan hệ quẻ.
 - `data.test.mjs`: hợp đồng dữ liệu (64 quẻ, 64 văn bản, 43 chủ đề, 384 hào, 81 linh số, 60 hoa giáp).
+- `sodo.test.mjs`: toán biến đổi quẻ (biến, đối ứng, gương, tổng) và 7 quy tắc Chu Hy trên mọi tổ hợp quẻ × kiểu hào động.
 - `mermaid.test.mjs`: ma trận Mermaid sinh đúng 37 cạnh, 33 cạnh tô màu, chỉ số `linkStyle` khớp nhóm màu.
 - `version.test.mjs`: version đồng bộ giữa package, web, Apps Script và README.
 

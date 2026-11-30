@@ -9,9 +9,10 @@ import { analyze, METHODS, groups, sequenceReading, digitSum } from './numerolog
 import { elementRelation } from './core.js';
 import { APP_VERSION } from './version.js';
 import { buildBoard } from './liuyao.js';
+import { movingRule, relationTargets } from './sodo.js';
 import {
   analysisHTML, boardHTML, bigHexSearchResults, hexDetailHTML, lineDetailHTML,
-  calendarPills, diagram, elementPill, esc,
+  calendarPills, diagram, elementPill, esc, sodoHTML,
 } from './render.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -21,6 +22,7 @@ const state = {
   a: '', b: '', method: 'cong-day-8', dateStr: nowLocalInput(),
   result: null, topicIndex: -1,
   boardHexId: 1, boardMoving: [], boardTopicIndex: -1,
+  sodoHexId: 1, sodoMoving: [], sodoDateStr: nowLocalInput(), sodoSeq: 0,
   hexSearch: '', hexActive: null,
   numInput: '', numDateStr: nowLocalInput(), numDone: false,
   booted: false,
@@ -161,6 +163,66 @@ function updateBoard() {
     $('#boardOut').innerHTML = boardHTML(board, getStore().topics, state.boardTopicIndex);
   } catch (err) {
     $('#boardOut').innerHTML = `<div class="banner">Không lập được bàn: ${esc(err.message)}</div>`;
+  }
+}
+
+/* ---------- Sơ đồ quẻ ---------- */
+
+function sodoFormHTML() {
+  const opts = getStore().list.map((h) => `<option value="${h.id}"${h.id === state.sodoHexId ? ' selected' : ''}>${h.id}. ${esc(h.name.replace(/^\s*\d+\.\s*Quẻ\s*/, ''))}</option>`).join('');
+  return `${banner()}
+  <form id="sodoForm" class="card" autocomplete="off">
+    <div class="card-title"><h2>Sơ đồ quẻ</h2><span class="pill gold">Quan hệ · Hào động</span></div>
+    <div class="field"><label for="sodoHexSel">Chọn quẻ</label><select id="sodoHexSel">${opts}</select></div>
+    <div class="grid two">
+      <div class="field"><label>Hào động</label>
+        <div class="chips">${[1, 2, 3, 4, 5, 6].map((n) => `<label class="chip" style="cursor:pointer"><input type="checkbox" class="sodo-mv" value="${n}"${state.sodoMoving.includes(n) ? ' checked' : ''}> Hào ${n}</label>`).join('')}</div>
+      </div>
+      <div class="field"><label for="sodoDate">Thời điểm</label>
+        <div class="row"><input type="datetime-local" id="sodoDate" value="${esc(state.sodoDateStr)}">
+        <button class="btn ghost small auto" type="button" id="sodoNow">Bây giờ</button></div>
+      </div>
+    </div>
+    <button class="btn block" type="submit">Xem sơ đồ</button>
+  </form>
+  <div id="sodoOut"><div class="loading">Đang lập sơ đồ…</div></div>`;
+}
+
+async function updateSodo() {
+  const sel = $('#sodoHexSel');
+  if (!sel) return;
+  const seq = ++state.sodoSeq;
+  state.sodoHexId = Number(sel.value) || 1;
+  state.sodoDateStr = $('#sodoDate').value || state.sodoDateStr;
+  state.sodoMoving = $$('.sodo-mv:checked').map((x) => Number(x.value)).sort((a, b) => a - b);
+  const hex = hexById(state.sodoHexId) || getStore().list[0];
+  const out = $('#sodoOut');
+  if (!hex || !out) return;
+  state.sodoHexId = hex.id;
+  const moving = state.sodoMoving;
+  try {
+    const cal = calendarInfo(dateFromInput(state.sodoDateStr));
+    const rule = movingRule(hex, moving);
+    const rels = relationTargets(hex, moving);
+    const board = buildBoard(hex, moving, cal);
+    const bianBoard = rule.bian ? buildBoard(rule.bian, [], cal) : null;
+    const base = {
+      hex, moving, cal, dateStr: state.sodoDateStr, board, bianBoard, rule, rels,
+    };
+    $('#sodoOut').innerHTML = sodoHTML({ ...base, texts: getStore().texts, pending: true });
+
+    const needMain = rule.refs.some((ref) => ref.kind === 'line' && ref.side === 'main');
+    const needBian = rule.refs.some((ref) => ref.kind === 'line' && ref.side === 'bian');
+    const [texts, mainLines, bianLines] = await Promise.all([
+      ensureTexts().catch(() => ({})),
+      needMain ? loadLines(hex.id).catch(() => null) : Promise.resolve(null),
+      needBian && rule.bian ? loadLines(rule.bian.id).catch(() => null) : Promise.resolve(null),
+    ]);
+    if (seq !== state.sodoSeq || !$('#sodoOut')) return;
+    $('#sodoOut').innerHTML = sodoHTML({ ...base, texts, mainLines, bianLines, pending: false });
+  } catch (err) {
+    if (seq !== state.sodoSeq || !$('#sodoOut')) return;
+    $('#sodoOut').innerHTML = `<div class="banner">Không lập được sơ đồ: ${esc(err.message)}</div>`;
   }
 }
 
@@ -372,6 +434,13 @@ async function renderApp() {
     const q = r.params.get('lines');
     if (q) state.boardMoving = q.split(',').map(Number).filter((n) => n >= 1 && n <= 6);
   }
+  if (r.name === 'so-do') {
+    if (r.id) state.sodoHexId = r.id;
+    const dong = r.params.get('dong');
+    if (dong !== null) state.sodoMoving = dong.split(',').map(Number).filter((n) => n >= 1 && n <= 6).sort((a, b) => a - b);
+    const date = r.params.get('date');
+    if (date) state.sodoDateStr = date;
+  }
   if (r.name === 'que' && r.id) state.hexActive = r.id;
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.route === r.name));
   window.scrollTo({ top: 0 });
@@ -385,6 +454,10 @@ async function renderApp() {
       $('#view').insertAdjacentHTML('afterbegin', banner());
       await ensureTopics();
       if (token === renderToken) updateBoard();
+      break;
+    case 'so-do':
+      $('#view').innerHTML = sodoFormHTML();
+      await updateSodo();
       break;
     case 'que':
       $('#view').innerHTML = hexScreenHTML(state.hexActive);
@@ -475,6 +548,9 @@ function onChange(e) {
   } else if (t.id === 'boardHexSel' || t.id === 'boardDate' || t.classList.contains('mv')) {
     if (t.id === 'boardDate') state.dateStr = t.value;
     updateBoard();
+  } else if (t.id === 'sodoHexSel' || t.id === 'sodoDate' || t.classList.contains('sodo-mv')) {
+    if (t.id === 'sodoDate') state.sodoDateStr = t.value;
+    updateSodo();
   }
 }
 
@@ -495,6 +571,12 @@ function onClick(e) {
     state.dateStr = nowLocalInput();
     $('#boardDate').value = state.dateStr;
     updateBoard();
+    return;
+  }
+  if (btn && btn.id === 'sodoNow') {
+    state.sodoDateStr = nowLocalInput();
+    $('#sodoDate').value = state.sodoDateStr;
+    updateSodo();
     return;
   }
   const chip = e.target.closest('[data-example]');
@@ -519,6 +601,7 @@ function onInput(e) {
 function onSubmit(e) {
   if (e.target.id === 'soChuoiForm') runAnalysis(e);
   if (e.target.id === 'boardForm') { e.preventDefault(); updateBoard(); }
+  if (e.target.id === 'sodoForm') { e.preventDefault(); updateSodo(); }
   if (e.target.id === 'numForm') { e.preventDefault(); runNumbers(); }
 }
 

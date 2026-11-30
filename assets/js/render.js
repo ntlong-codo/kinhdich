@@ -1,9 +1,10 @@
 // Kết xuất HTML cho các màn hình.
 
-import { TRIGRAMS, fullName, shortName, PHASE_CLASS } from './core.js';
+import { TRIGRAMS, fullName, shortName, PHASE_CLASS, elementRelation } from './core.js';
 import { compareResult } from './compare.js';
 import { DUNG_THAN } from './liuyao.js';
 import { hexById } from './data.js';
+import { relationTargets, movingRule, LINE_NAMES, YONG } from './sodo.js';
 
 export function esc(v) {
   return String(v == null ? '' : v)
@@ -141,6 +142,7 @@ export function analysisHTML(result, opts = {}) {
 
     html += `<div class="row" style="margin-top:6px">
       <a class="btn" href="#/ban-que/${h.id}${mv ? `?lines=${mv.line}` : ''}" data-action="open-board" data-hex="${h.id}" data-lines="${mv ? mv.line : ''}">Bàn Lục Hào</a>
+      <a class="btn ghost" href="#/so-do/${h.id}${mv ? `?dong=${mv.line}` : ''}" data-action="open-sodo" data-hex="${h.id}">Sơ đồ quẻ</a>
       <a class="btn ghost" href="#/que/${h.id}" data-action="open-hex" data-hex="${h.id}">Xem 64 quẻ</a>
     </div>`;
   } else {
@@ -304,6 +306,157 @@ export function boardHTML(board, topics = [], topicIndex = -1) {
   </div>`;
 }
 
+/* ---------- Sơ đồ quẻ ---------- */
+
+function sodoHref(hexId, moving, dateStr) {
+  const q = new URLSearchParams();
+  if (moving && moving.length) q.set('dong', moving.join(','));
+  if (dateStr) q.set('date', dateStr);
+  const qs = q.toString();
+  return `#/so-do/${hexId}${qs ? `?${qs}` : ''}`;
+}
+
+function sodoRolePill(role) {
+  return `<span class="pill ${role === 'chu' ? 'gold' : ''}">${role === 'chu' ? 'Chủ' : 'Tham khảo'}</span>`;
+}
+
+function sodoRelationNode(rel, hex, moving, dateStr) {
+  if (!rel.target) {
+    return `<div class="sodo-node sodo-${rel.key} empty">
+      <div class="sodo-label"><span>${esc(rel.label)}</span><span class="pill">${esc(rel.desc)}</span></div>
+      <div class="sodo-empty">Chọn hào động để xem quẻ biến</div>
+      <div class="sodo-note">${esc(rel.help)}</div>
+    </div>`;
+  }
+  const t = rel.target;
+  const el = elementRelation(hex.palace.element, t.palace.element);
+  const diffText = rel.self ? 'Trùng quẻ chủ' : `${esc(el.label)} · ${rel.diff} hào khác`;
+  return `<a class="sodo-node sodo-${rel.key}${rel.self ? ' self' : ''}" href="${sodoHref(t.id, moving, dateStr)}">
+    <div class="sodo-label"><span>${esc(rel.label)}</span><span class="pill">${esc(rel.desc)}</span></div>
+    <div class="sodo-target">
+      ${diagram(t, [], true)}
+      <div class="sodo-info">
+        <div class="muted small">Quẻ ${t.id} · ${esc(t.binary)}</div>
+        <h3>${esc(shortName(t))}</h3>
+        <div class="sub">${elementPill(t.palace.element)} ${esc(t.palace.name)} · ${esc(t.palace.type)}</div>
+        <div class="sub">${diffText}</div>
+      </div>
+    </div>
+    <div class="sodo-note">${esc(rel.help)}</div>
+  </a>`;
+}
+
+function sodoTuanReading(ref, ctx) {
+  const { hex, texts, rule } = ctx;
+  const target = ref.side === 'main' ? hex : rule.bian;
+  if (!target) return '';
+  const t = (texts && texts[String(target.id)]) || {};
+  const body = t.thoan || t.meaning || '';
+  return `<div class="sodo-reading ${ref.role}">
+    <div class="sodo-reading-head">
+      <div><span class="pill ${ref.side === 'main' ? 'gold' : 'red'}">${ref.side === 'main' ? 'Quẻ chủ' : 'Quẻ biến'}</span> <strong>Thoán từ</strong></div>
+      ${sodoRolePill(ref.role)}
+    </div>
+    <div class="muted small">Quẻ ${target.id} · ${esc(shortName(target))}</div>
+    ${body ? `<p class="sodo-text">${nl2br(body)}</p>` : `<p class="muted">${ctx.pending ? 'Đang tải thoán từ…' : 'Chưa có thoán từ.'}</p>`}
+    ${t.chiem ? `<details><summary>Chiêm đoán</summary><div class="body"><p>${nl2br(t.chiem)}</p></div></details>` : ''}
+  </div>`;
+}
+
+function sodoYongReading(ref) {
+  const y = YONG[ref.hexId];
+  if (!y) return '';
+  return `<div class="sodo-reading ${ref.role}">
+    <div class="sodo-reading-head">
+      <div><span class="pill gold">${esc(y.title)}</span> <strong>Sáu hào đều động</strong></div>
+      ${sodoRolePill(ref.role)}
+    </div>
+    <pre class="sodo-han">${esc(y.original)}</pre>
+    <p class="sodo-text">${esc(y.meaning)}</p>
+    <div class="method-note">${esc(y.note)}</div>
+  </div>`;
+}
+
+function sodoLineReading(ref, ctx) {
+  const { hex, rule, board, bianBoard, mainLines, bianLines } = ctx;
+  const isBian = ref.side === 'bian';
+  const target = isBian ? rule.bian : hex;
+  const sideBoard = isBian ? bianBoard : board;
+  if (!target || !sideBoard) return '';
+  const line = sideBoard.lines[ref.line - 1];
+  const obj = (isBian ? bianLines : mainLines)?.[String(ref.line)] || null;
+  const tags = [line.relative, line.branch, line.element, line.phase, line.void ? 'Tuần không' : '', line.shi ? 'Thế' : '', line.ying ? 'Ứng' : ''].filter(Boolean);
+  return `<div class="sodo-reading ${ref.role}">
+    <div class="sodo-reading-head">
+      <div><span class="pill ${isBian ? 'red' : 'gold'}">${isBian ? 'Quẻ biến' : 'Quẻ chủ'}</span> <strong>Hào ${ref.line} · ${LINE_NAMES[ref.line]}</strong></div>
+      ${sodoRolePill(ref.role)}
+    </div>
+    <div class="sodo-meta">${tags.map((tag) => `<span class="pill">${esc(tag)}</span>`).join('')}
+      <span class="mini">${isBian ? 'Tĩnh ở quẻ biến' : line.moving ? (line.bit ? 'Dương động ○' : 'Âm động ×') : 'Tĩnh'}</span>
+    </div>
+    ${!isBian && line.bian ? `<div class="sodo-bian-line">Biến: ${esc(line.bian.relative)} · ${esc(line.bian.branch)} ${esc(line.bian.element)}${line.bian.void ? ' · Tuần không' : ''}</div>` : ''}
+    ${obj ? `${obj.grade ? `<div class="grade">${esc(obj.grade)}</div>` : ''}
+      ${obj.vision ? `<pre class="vision">${esc(obj.vision)}</pre>` : ''}
+      ${obj.original ? `<div><strong>Lời hào</strong><p class="sodo-text">${nl2br(obj.original)}</p></div>` : ''}
+      ${obj.meaning ? `<div><strong>Dịch nghĩa</strong><p class="sodo-text">${nl2br(obj.meaning)}</p></div>` : ''}
+      ${obj.comment ? `<details><summary>Chú giải</summary><div class="body"><p>${nl2br(obj.comment)}</p></div></details>` : ''}
+      ${obj.synthesis ? `<details><summary>Tổng luận</summary><div class="body"><p>${nl2br(obj.synthesis)}</p></div></details>` : ''}`
+      : `<p class="muted">${ctx.pending ? 'Đang tải lời hào…' : 'Chưa có dữ liệu lời hào.'}</p>`}
+  </div>`;
+}
+
+export function sodoHTML({ hex, moving = [], cal, dateStr = '', board, bianBoard, texts, mainLines, bianLines, rule, rels, pending = false }) {
+  const R = rule || movingRule(hex, moving);
+  const RL = rels || relationTargets(hex, moving);
+  const ctx = { hex, rule: R, board, bianBoard, texts, mainLines, bianLines, pending };
+  const movs = board ? board.lines.filter((l) => l.moving) : [];
+  const readings = R.refs.map((ref) => {
+    if (ref.kind === 'tuan') return sodoTuanReading(ref, ctx);
+    if (ref.kind === 'yong') return sodoYongReading(ref);
+    return sodoLineReading(ref, ctx);
+  }).join('');
+
+  return `${calendarPills(cal)}
+  <div class="card tight sodo-map-card">
+    <div class="card-title"><h2>Sơ đồ quan hệ</h2><span class="pill gold">Quẻ ${hex.id}</span></div>
+    <div class="sodo-map">
+      <div class="sodo-node sodo-center">
+        <div class="sodo-label"><span class="pill gold">Quẻ chủ</span><span class="muted small">${hex.id} · ${esc(hex.binary)}</span></div>
+        <div class="sodo-target">
+          ${diagram(hex, moving)}
+          <div class="sodo-info">
+            <h3>${esc(shortName(hex))}</h3>
+            <div class="sub">${elementPill(hex.palace.element)} ${esc(hex.palace.name)} · ${esc(hex.palace.type)}</div>
+            <div class="sub">${esc(trigramText(hex))}</div>
+            <div class="sub">Thế hào ${hex.palace.shi} · Ứng hào ${hex.palace.ying}</div>
+          </div>
+        </div>
+        <div class="sodo-move-strip">${movs.length
+          ? movs.map((l) => `<span class="pill red">Hào ${l.n} ${LINE_NAMES[l.n]} · ${esc(l.relative)} ${esc(l.branch)}${l.bian ? ` → ${esc(l.bian.relative)} ${esc(l.bian.branch)}` : ''}</span>`).join('')
+          : '<span class="pill">Không hào động</span>'}</div>
+      </div>
+      ${RL.map((rel) => sodoRelationNode(rel, hex, moving, dateStr)).join('')}
+    </div>
+    <div class="sodo-help">Biến: lật hào động · Đối ứng: đổi Nội/Ngoại · Gương: đảo trong từng quái · Tổng: lật cả sáu hào. Chạm một thẻ để mở quẻ đó.</div>
+  </div>
+
+  <div class="card tight sodo-rule-card">
+    <div class="card-title"><h2>Luận hào động</h2><span><span class="pill red">${R.n}/6 hào động</span>${pending ? '<span class="pill">Đang tải…</span>' : ''}</span></div>
+    <div class="sodo-rule">
+      <span class="pill gold">Quy tắc Chu Hy</span>
+      <h3>${esc(R.title)}</h3>
+      <p>${esc(R.summary)}</p>
+    </div>
+    <div class="sodo-readings${R.refs.length > 1 ? ' many' : ' one'}">${readings}</div>
+    <div class="row" style="margin-top:10px">
+      <a class="btn small" href="#/ban-que/${hex.id}${moving.length ? `?lines=${moving.join(',')}` : ''}">Bàn Lục Hào</a>
+      <a class="btn ghost small" href="#/que/${hex.id}">Chi tiết quẻ</a>
+      ${R.bian ? `<a class="btn ghost small" href="${sodoHref(R.bian.id, [], dateStr)}">Sơ đồ quẻ biến</a>` : ''}
+    </div>
+    <div class="method-note">Quy tắc theo Chu Hy, 《易學啟蒙 · 考變占》. ${R.n > 0 ? 'Các hào không được đọc vẫn hiện trong sơ đồ để tham khảo.' : 'Quẻ tĩnh đọc thoán từ quẻ chủ.'}</div>
+  </div>`;
+}
+
 export function hexItem(h) {
   return `<button class="hex-item" data-action="pick-hex" data-hex="${h.id}">
     ${diagram(h, [], true)}
@@ -329,6 +482,7 @@ export function hexDetailHTML(h, texts, lines, activeLine) {
         <div style="margin-top:8px">${['complement', 'reverse', 'mirror', 'opposite', 'nuclear', 'anti'].map((k) => trans[k] && hexById(trans[k]) ? `<span class="pill">${trNames[k]}: ${esc(shortName(hexById(trans[k])))}</span>` : '').join('')}</div>
         <div class="row" style="margin-top:10px">
           <a class="btn small" href="#/ban-que/${h.id}">Lập bàn Lục Hào</a>
+          <a class="btn ghost small" href="#/so-do/${h.id}">Sơ đồ quẻ</a>
         </div>
       </div>
     </div>
