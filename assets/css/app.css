@@ -299,7 +299,9 @@ a.sodo-node:hover { border-color: rgba(212, 162, 76, .55); }
   color: var(--text); text-decoration: none; font-size: .76rem;
 }
 .sodo-more-row:hover { border-color: rgba(212, 162, 76, .55); }
-.sodo-more-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1; }
+.sodo-more-row .hex-figure { width: 42px; flex: none; padding: 0; }
+.sodo-more-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.sodo-more-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .sodo-more-name strong { font-weight: 600; white-space: nowrap; }
 .sodo-more-name .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sodo-more-target { color: var(--gold-soft); white-space: nowrap; }
@@ -342,6 +344,28 @@ a.sodo-node:hover { border-color: rgba(212, 162, 76, .55); }
   .tabbar a { font-size: .6rem; }
   .tabbar a .ico { font-size: 1rem; }
 }
+
+/* ----- Dãy số: biến đổi & ảnh hưởng ----- */
+.num-line-chips { align-items: center; margin-bottom: 10px; }
+.num-line-chips .muted { margin-right: 2px; }
+.num-map-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 4px 0 12px; }
+.num-node {
+  display: block; min-width: 0; padding: 9px 10px; color: var(--text); text-decoration: none;
+  border: 1px solid var(--line); border-radius: 12px; background: #101319;
+}
+.num-node:hover { border-color: rgba(212, 162, 76, .55); }
+.num-node.primary { border-color: rgba(229, 72, 77, .45); background: rgba(229, 72, 77, .05); }
+.num-node-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--serif); font-size: .84rem; color: var(--gold-soft); }
+.num-node-top .pill { margin: 0; white-space: normal; text-align: right; }
+.num-node-body { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+.num-node-body .hex-figure { width: 44px; flex: none; padding: 0; }
+.num-node-info { display: flex; flex-direction: column; min-width: 0; }
+.num-node-info strong { font-size: .86rem; line-height: 1.25; }
+.num-node-info .pill { margin: 3px 0 0; align-self: flex-start; }
+.num-node-affect { margin-top: 6px; font-size: .7rem; line-height: 1.4; color: var(--muted); }
+.compare-board td { font-size: .76rem; }
+@media (min-width: 560px) { .num-map-grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) { .num-map-grid { grid-template-columns: repeat(3, 1fr); } }
 
 /* ----- Danh sách quẻ ----- */
 .hex-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }

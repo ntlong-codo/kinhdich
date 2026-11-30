@@ -2,7 +2,7 @@
 
 import { TRIGRAMS, fullName, shortName, PHASE_CLASS, elementRelation } from './core.js';
 import { compareResult } from './compare.js';
-import { DUNG_THAN } from './liuyao.js';
+import { DUNG_THAN, buildBoard } from './liuyao.js';
 import { hexById } from './data.js';
 import { relationTargets, movingRule, LINE_NAMES, YONG } from './sodo.js';
 
@@ -318,6 +318,34 @@ export function boardHTML(board, topics = [], topicIndex = -1) {
   </div>`;
 }
 
+export function lineCompareHTML(hex, movingLines = [], cal) {
+  const board = buildBoard(hex, movingLines, cal);
+  const moving = board.moving;
+  const rows = [...board.lines].reverse().map((l) => {
+    const bian = l.bian;
+    const er = bian ? elementRelation(l.element, bian.element) : null;
+    return `<tr class="${l.moving ? 'moving-row' : ''}">
+      <td class="lbl-line">${l.n} · ${LINE_NAMES[l.n]}${l.shi ? ' · Thế' : l.ying ? ' · Ứng' : ''}</td>
+      <td class="beast">${esc(BEAST_SHORT[l.beast] || l.beast)}</td>
+      <td>${esc(l.relative)}<span class="mini">${esc(l.branch)} ${esc(l.element)}</span></td>
+      <td class="${l.void ? 'void' : 'muted'}">${l.void ? '空' : '—'}</td>
+      <td class="${PHASE_CLASS[l.phase] || ''}">${esc(l.phase)}</td>
+      <td class="moving">${l.moving ? (l.bit ? '○' : '×') : '—'}</td>
+      <td>${bian ? `${esc(bian.relative)}<span class="mini">${esc(bian.branch)} ${esc(bian.element)}</span>` : '<span class="muted">—</span>'}</td>
+      <td class="mini">${er ? esc(er.label) : '—'}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="card">
+    <div class="card-title"><h3>Sáu hào chủ ↔ biến</h3><span class="pill red">${moving.length ? `Động ${moving.join(', ')}` : 'Quẻ tĩnh'}</span></div>
+    ${moving.length ? `<div class="scroll-x"><table class="board compare-board" style="min-width:680px">
+      <thead><tr><th>Hào</th><th>Lục thú</th><th>Quẻ chủ</th><th>Không</th><th>Vượng</th><th>Động</th><th>Quẻ biến</th><th>Chủ → Biến</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <div class="method-note">Hào động tô đỏ; cột “Quẻ biến” chỉ điền ở hào động. Vuốt ngang bảng nếu cần; đổi hào ở thanh phía trên để đối chiếu nhanh.</div>`
+      : '<p class="muted">Chọn một hào động để so sánh hào chủ với hào biến.</p>'}
+  </div>`;
+}
+
 /* ---------- Sơ đồ quẻ ---------- */
 
 function sodoHref(hexId, moving, dateStr) {
@@ -346,7 +374,7 @@ function sodoRelationNode(rel, hex, moving, dateStr) {
   return `<a class="sodo-node sodo-${rel.key}${rel.self ? ' self' : ''}" href="${sodoHref(t.id, moving, dateStr)}">
     <div class="sodo-label"><span>${esc(rel.label)}</span><span class="pill">${esc(rel.desc)}</span></div>
     <div class="sodo-target">
-      ${diagram(t, [], true)}
+      ${diagram(t, rel.key === 'bian' ? moving : [], true)}
       <div class="sodo-info">
         <div class="muted small">Quẻ ${t.id} · ${esc(t.binary)}</div>
         <h3>${esc(shortName(t))}</h3>
@@ -361,11 +389,15 @@ function sodoRelationNode(rel, hex, moving, dateStr) {
 function sodoMoreRow(rel, hex, moving, dateStr) {
   if (!rel.target) return '';
   const t = rel.target;
+  const er = elementRelation(hex.palace.element, t.palace.element);
   const diffText = rel.self ? 'Trùng quẻ chủ' : `${rel.diff} hào khác`;
   return `<a class="sodo-more-row" href="${sodoHref(t.id, moving, dateStr)}" title="${esc(rel.help)}">
-    <span class="sodo-more-name"><strong>${esc(rel.label)}</strong><span class="muted small">${esc(rel.desc)}</span></span>
-    <span class="sodo-more-target">Quẻ ${t.id} · ${esc(shortName(t))}</span>
-    <span class="muted small">${diffText}</span>
+    ${diagram(t, [], true)}
+    <span class="sodo-more-body">
+      <span class="sodo-more-name"><strong>${esc(rel.label)}</strong><span class="muted small">${esc(rel.desc)}</span></span>
+      <span class="sodo-more-target">Quẻ ${t.id} · ${esc(shortName(t))}</span>
+      <span class="muted small">${diffText} · ${esc(er.label)}</span>
+    </span>
   </a>`;
 }
 

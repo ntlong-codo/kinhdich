@@ -6,7 +6,10 @@ import { dirname, join } from 'node:path';
 
 import { initStore, getStore, hexById, hexByBits } from '../assets/js/data.js';
 import { flipBits } from '../assets/js/core.js';
+import { calendarInfo } from '../assets/js/calendar.js';
+import { buildBoard } from '../assets/js/liuyao.js';
 import { relationTargets, movingRule, LINE_NAMES, YONG } from '../assets/js/sodo.js';
+import { sodoHTML, lineCompareHTML } from '../assets/js/render.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const hexagrams = JSON.parse(readFileSync(join(root, 'data/hexagrams.json'), 'utf8'));
@@ -163,4 +166,32 @@ test('tên hào và Dụng cửu/lục', () => {
   assert.ok(YONG[1].original.includes('群龍無首'));
   assert.ok(YONG[2].original.includes('永貞'));
   assert.ok(YONG[1].meaning.length > 0 && YONG[2].meaning.length > 0);
+});
+
+test('sơ đồ: mỗi nút đều vẽ hình quẻ, kể cả 9 phép phụ', () => {
+  const h = hexById(4);
+  const cal = calendarInfo(new Date('2026-11-30T10:00:00'));
+  const moving = [3];
+  const rule = movingRule(h, moving);
+  const rels = relationTargets(h, moving);
+  const board = buildBoard(h, moving, cal);
+  const bianBoard = rule.bian ? buildBoard(rule.bian, [], cal) : null;
+  const html = sodoHTML({ hex: h, moving, cal, dateStr: '', board, bianBoard, rule, rels, pending: true });
+  const withTarget = rels.filter((r) => r.target);
+  assert.equal((html.match(/class="hex-figure/g) || []).length, 1 + withTarget.length);
+  assert.equal((html.match(/class="sodo-more-row/g) || []).length, rels.filter((r) => r.group === 'more' && r.target).length);
+});
+
+test('bảng sáu hào chủ ↔ biến: đủ 6 hào, đánh dấu hào động', () => {
+  const h = hexById(4);
+  const cal = calendarInfo(new Date('2026-11-30T10:00:00'));
+  const html = lineCompareHTML(h, [3], cal);
+  assert.ok(html.includes('Sáu hào chủ ↔ biến'));
+  assert.equal((html.match(/<tr /g) || []).length, 6);
+  assert.equal((html.match(/moving-row/g) || []).length, 1);
+  assert.ok(html.includes('Quẻ biến'));
+
+  const still = lineCompareHTML(h, [], cal);
+  assert.ok(still.includes('Quẻ tĩnh'));
+  assert.ok(!still.includes('compare-board'));
 });

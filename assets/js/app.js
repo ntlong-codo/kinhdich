@@ -2,16 +2,16 @@
 
 import {
   loadCore, loadTexts, loadTopics, loadLinhso, loadLines,
-  getStore, hexById, searchHex,
+  getStore, hexById, hexByBits, searchHex,
 } from './data.js';
 import { calendarInfo } from './calendar.js';
 import { analyze, METHODS, groups, sequenceReading, digitSum } from './numerology.js';
-import { elementRelation } from './core.js';
+import { elementRelation, flipBits } from './core.js';
 import { APP_VERSION } from './version.js';
 import { buildBoard } from './liuyao.js';
 import { movingRule, relationTargets } from './sodo.js';
 import {
-  analysisHTML, boardHTML, bigHexSearchResults, hexDetailHTML, lineDetailHTML,
+  analysisHTML, boardHTML, bigHexSearchResults, hexDetailHTML, lineCompareHTML, lineDetailHTML,
   calendarPills, diagram, elementPill, esc, sodoHTML,
 } from './render.js';
 
@@ -25,6 +25,7 @@ const state = {
   sodoHexId: 1, sodoMoving: [], sodoDateStr: nowLocalInput(), sodoSeq: 0,
   hexSearch: '', hexActive: null,
   numInput: '', numDateStr: nowLocalInput(), numDone: false,
+  numMoving: null, numAutoLine: null,
   booted: false,
 };
 
@@ -52,7 +53,7 @@ function parseRoute() {
   const [path, query] = raw.split('?');
   const parts = path.split('/').filter(Boolean);
   return {
-    name: parts[0] || 'so-chuoi',
+    name: parts[0] || 'day-so',
     id: parts[1] ? Number(parts[1]) : null,
     params: new URLSearchParams(query || ''),
   };
@@ -119,7 +120,7 @@ function renderSoChuoi() {
 function introHTML() {
   return `<div class="card">
     <h3>Cách luận</h3>
-    <p class="muted">Nhập hai chuỗi (hoặc một dãy số) — chuỗi 1 làm Ngoại quái, chuỗi 2 làm Nội quái. Ứng dụng tách hào động, lập quẻ biến, rồi mở bàn Lục Hào với ngũ hành, lục thân, lục thú, thế ứng, tuần không và vượng suy theo tháng lệnh.</p>
+    <p class="muted">Nhập hai chuỗi — chuỗi 1 làm Ngoại quái, chuỗi 2 làm Nội quái. Ứng dụng tách hào động, lập quẻ biến, rồi mở bàn Lục Hào với ngũ hành, lục thân, lục thú, thế ứng, tuần không và vượng suy theo tháng lệnh. Muốn luận một dãy số, dùng tab <a href="#/day-so">Dãy số</a>.</p>
     <div class="grid two">
       <div class="kv"><span class="k">Ngoại quái</span><span class="v">từ chuỗi 1</span></div>
       <div class="kv"><span class="k">Nội quái</span><span class="v">từ chuỗi 2</span></div>
@@ -258,15 +259,15 @@ async function showHexDetail(id) {
 function numberScreenHTML() {
   return `${banner()}
     <form id="numForm" class="card" autocomplete="off">
-      <div class="card-title"><h2>Dãy số</h2><span class="pill gold">Một chuỗi · nhiều phép</span></div>
+      <div class="card-title"><h2>Nhập dãy số</h2><span class="pill gold">Một chuỗi · hào động</span></div>
       <div class="field"><label for="numInput">Dãy số hoặc chuỗi</label>
         <input type="text" id="numInput" inputmode="numeric" placeholder="Số điện thoại, số xe, mã số…" value="${esc(state.numInput)}"></div>
       <div class="field"><label for="numDate">Thời điểm</label>
         <input type="datetime-local" id="numDate" value="${esc(state.numDateStr)}"></div>
-      <button class="btn block" type="submit">Phân tích dãy</button>
-      <div class="method-note">Các phép một chuỗi: tách đôi (luận sim), chia 64, cộng dồn, chia 128/384, Leibniz, Hà Lạc, linh số 80/81.</div>
+      <button class="btn block" type="submit">Luận dãy số</button>
+      <div class="method-note">Tách đôi dãy → quẻ chủ + hào động. Kết quả tô đỏ hào động, có thể đổi hào để xem ngay quẻ biến, quẻ đối ứng và sơ đồ 12 phép.</div>
     </form>
-    <div id="numOut"><div class="card"><p class="muted">Nhập một dãy số để xem mọi phép quy quẻ và linh số.</p></div></div>`;
+    <div id="numOut"><div class="card"><p class="muted">Nhập một dãy số để xem quẻ chủ, hào động, quẻ biến và mọi phép đổi quẻ.</p></div></div>`;
 }
 
 const NUT = {
@@ -292,13 +293,16 @@ function verdictOf(rel) {
   return 'Tương khắc — cần thận trọng';
 }
 
-function readingHeroHTML(res) {
+function readingHeroHTML(res, dateStr = '') {
   const { hex, moving } = res.main;
   const bian = moving && moving.bian;
   const rel = bian ? elementRelation(hex.palace.element, bian.palace.element) : null;
   const nut = nutOf(res.input.a);
+  const sodoQuery = new URLSearchParams();
+  if (moving) sodoQuery.set('dong', moving.line);
+  if (dateStr) sodoQuery.set('date', dateStr);
   return `<div class="card">
-    <div class="card-title"><h3>Luận một dãy</h3><span class="pill gold">Tách đôi ÷ 8</span></div>
+    <div class="card-title"><h3>Quẻ từ dãy số</h3><span class="pill gold">Tách đôi ÷ 8</span></div>
     <div class="hex-main">
       <div>${diagram(hex, moving ? [moving.line] : [])}</div>
       <div class="hex-info">
@@ -314,15 +318,80 @@ function readingHeroHTML(res) {
     </div>
     ${rel ? `<div class="note"><div class="verdict">${verdictOf(rel)}</div><div>Quẻ chủ → biến: ${esc(rel.label)}.</div></div>` : ''}
     <div class="row" style="margin-top:6px">
-      <a class="btn" href="#/ban-que/${hex.id}${moving ? `?lines=${moving.line}` : ''}">Bàn Lục Hào</a>
+      <a class="btn" href="#/so-do/${hex.id}?${sodoQuery.toString()}">Sơ đồ biến đổi</a>
+      <a class="btn ghost" href="#/ban-que/${hex.id}${moving ? `?lines=${moving.line}` : ''}">Bàn Lục Hào</a>
       <a class="btn ghost" href="#/que/${hex.id}">Xem 64 quẻ</a>
     </div>
   </div>`;
 }
 
-async function runNumbers() {
+const NUM_AFFECT = {
+  bian: 'Chỗ hào động đổi hướng — đọc lời hào chủ rồi lời hào biến.',
+  opposite: 'Đổi Nội/Ngoại — góc nhìn của đối phương, hoàn cảnh bên ngoài.',
+  mirror: 'Đảo trong từng quái — động cơ bên trong mỗi bên.',
+  reverse: 'Đảo trên dưới — nhìn sự việc từ đầu kia.',
+  complement: 'Lật cả sáu hào — mặt trái, phần đối lập của vấn đề.',
+  nuclear: 'Hỗ quái — diễn biến bên trong, giai đoạn kế tiếp.',
+};
+
+function applyMovingOverride(res, line) {
+  const hex = res.main.hex;
+  if (!hex || !line) return;
+  const bian = hexByBits(flipBits(hex.bits, [line]));
+  res.main.moving = { line, bian };
+  res.main.formula.line = line;
+  if (res.sides && res.sides[0]) res.sides[0].moving = res.main.moving;
+}
+
+function numTransformHTML(res, dateStr) {
+  const hex = res.main.hex;
+  const moving = res.main.moving;
+  const line = moving ? moving.line : null;
+  const autoLine = state.numAutoLine;
+  const rels = relationTargets(hex, line ? [line] : []);
+  const keys = ['bian', 'opposite', 'mirror', 'reverse', 'complement', 'nuclear'];
+  const nodes = keys.map((k) => rels.find((r) => r.key === k)).filter((r) => r && r.target);
+  const href = (id) => {
+    const q = new URLSearchParams();
+    if (line) q.set('dong', line);
+    if (dateStr) q.set('date', dateStr);
+    return `#/so-do/${id}?${q.toString()}`;
+  };
+  const chip = (value, label, active) =>
+    `<button type="button" class="chip${active ? ' active' : ''}" data-action="num-moving" data-line="${value}">${label}</button>`;
+  const chips = [
+    chip('auto', `Tự động${autoLine ? ` · ${autoLine}` : ''}`, state.numMoving === null),
+    ...[1, 2, 3, 4, 5, 6].map((n) => chip(n, `Hào ${n}`, state.numMoving === n)),
+  ].join('');
+  const nodeHTML = nodes.map((rel) => {
+    const t = rel.target;
+    const er = elementRelation(hex.palace.element, t.palace.element);
+    return `<a class="num-node${rel.key === 'bian' ? ' primary' : ''}" href="${href(t.id)}" title="${esc(rel.help)}">
+      <div class="num-node-top"><span>${esc(rel.label)}</span><span class="pill">${rel.self ? 'Trùng quẻ chủ' : `${rel.diff} hào khác`}</span></div>
+      <div class="num-node-body">
+        ${diagram(t, rel.key === 'bian' && line ? [line] : [], true)}
+        <div class="num-node-info">
+          <div class="muted small">Quẻ ${t.id}</div>
+          <strong>${esc(shortNameOf(t))}</strong>
+          <div>${elementPill(t.palace.element)} <span class="small muted">${esc(er.label)}</span></div>
+        </div>
+      </div>
+      <div class="num-node-affect">${esc(NUM_AFFECT[rel.key] || rel.help)}</div>
+    </a>`;
+  }).join('');
+  return `<div class="card num-map">
+    <div class="card-title"><h3>Biến đổi &amp; ảnh hưởng</h3><span class="pill red">${line ? `Động hào ${line}` : 'Quẻ tĩnh'}</span></div>
+    <div class="chips num-line-chips"><span class="muted small">Hào động</span>${chips}</div>
+    <div class="num-map-grid">${nodeHTML}</div>
+    <a class="btn block" href="${href(hex.id)}">Xem sơ đồ đầy đủ · 12 phép</a>
+    <div class="method-note">Chạm một ô để mở sơ đồ quẻ đó (giữ hào động và ngày). Đổi hào 1–6 để so quẻ biến tức thì.</div>
+  </div>`;
+}
+
+async function runNumbers(opts = {}) {
   const s = $('#numInput').value.trim();
   if (!s) { toast('Nhập một dãy số.'); return; }
+  if (!opts.keepMoving) state.numMoving = null;
   state.numInput = s;
   state.numDateStr = $('#numDate').value || state.numDateStr;
   state.numDone = true;
@@ -344,11 +413,15 @@ async function runNumbers() {
   }).join('');
 
   const quick = sequenceReading(s, cal);
+  state.numAutoLine = quick.main.moving ? quick.main.moving.line : null;
+  if (state.numMoving) applyMovingOverride(quick, state.numMoving);
   await ensureTopics();
   const topics = getStore().topics;
   const detail = analysisHTML(quick, { topics, topicIndex: -1, methodLabel: 'Tách đôi ÷ 8' });
 
-  $('#numOut').innerHTML = `${readingHeroHTML(quick)}
+  $('#numOut').innerHTML = `${readingHeroHTML(quick, state.numDateStr)}
+    ${numTransformHTML(quick, state.numDateStr)}
+    ${lineCompareHTML(quick.main.hex, quick.main.moving ? [quick.main.moving.line] : [], cal)}
     <details class="reading-details">
       <summary>Luận giải đầy đủ — hào động, quẻ biến, chủ đề, hào từ</summary>
       <div class="body analysis-embed">${detail}</div>
@@ -362,7 +435,7 @@ async function runNumbers() {
           <tbody>${rows}</tbody>
         </table>
       </div>
-      <div class="note">Cùng một dãy, các phép khác nhau cho quẻ khác nhau — dùng để đối chiếu, không thay thế phép đã chọn trong So chuỗi.</div>
+      <div class="note">Cùng một dãy, các phép khác nhau cho quẻ khác nhau — dùng để đối chiếu, không thay thế phép đã chọn trong Hai dãy.</div>
     </div>`;
 }
 
@@ -465,13 +538,13 @@ async function renderApp() {
       break;
     case 'day-so':
       $('#view').innerHTML = numberScreenHTML();
-      if (state.numDone) runNumbers();
+      if (state.numDone) runNumbers({ keepMoving: true });
       break;
     case 'phuong-phap':
       $('#view').innerHTML = `${banner()}${docHTML()}`;
       break;
     default:
-      location.hash = '#/so-chuoi';
+      location.hash = '#/day-so';
   }
 }
 
@@ -584,6 +657,12 @@ function onClick(e) {
   const act = e.target.closest('[data-action]');
   if (!act) return;
   if (act.dataset.action === 'line') { showLine(act); }
+  if (act.dataset.action === 'num-moving') {
+    const raw = act.dataset.line;
+    state.numMoving = raw === 'auto' ? null : Number(raw);
+    runNumbers({ keepMoving: true });
+    return;
+  }
   if (act.dataset.action === 'pick-hex') {
     const id = Number(act.dataset.hex);
     if (location.hash.startsWith('#/que')) showHexDetail(id);
@@ -639,7 +718,7 @@ async function boot() {
     setSource();
     renderHeader();
     ensureLinhso();
-    if (!location.hash) history.replaceState(null, '', '#/so-chuoi');
+    if (!location.hash) history.replaceState(null, '', '#/day-so');
     state.booted = true;
     await renderApp();
   } catch (err) {

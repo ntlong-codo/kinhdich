@@ -1,13 +1,13 @@
 # Kinh Dịch 2027
 
-**Phiên bản:** v2027.4.0 · [GitHub Releases](../../releases)
+**Phiên bản:** v2027.5.0 · [GitHub Releases](../../releases)
 
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
+- **Dãy số** (tab đầu, mặc định): nhập một dãy → quẻ chủ, hào động tô đỏ, quẻ biến, quẻ đối ứng, Complement, Hỗ… kèm khối **“Biến đổi & ảnh hưởng”**, thanh đổi hào 1–6, **bảng sáu hào chủ ↔ biến** (lục thân, chi, ngũ hành, tuần không, vượng, thế/ứng), luận giải đầy đủ và bảng đối chiếu 15 phép.
 - Nhập **hai chuỗi** (số điện thoại, năm sinh, họ tên…) → một quẻ, có hào động và quẻ biến.
-- Nhập **một dãy** → thẻ "Luận một dãy" kiểu sim: tách đôi dãy (nửa đầu Ngoại, nửa sau Nội) cho quẻ chủ, hào động, quẻ biến, ngũ hành dãy theo số nút; kèm luận giải đầy đủ và bảng đối chiếu 15 phép (chia 64/128/384, cộng dồn, Leibniz, Hà Lạc, linh số 80/81…).
 - **Bàn Lục Hào** cho 64 quẻ: nạp giáp, lục thân, lục thú, thế/ứng, tuần không, vượng suy theo tháng lệnh, phục thần.
-- **Sơ đồ quẻ**: xem quẻ chủ cùng quẻ biến, đối ứng (đổi Nội/Ngoại), gương (đảo trong từng quái), tổng (đảo trên dưới), **Complement (đảo cả sáu hào), Hỗ, Anti** và **6 phép chu kỳ Evolution +32 → CycleNext +1** của `DM64`, kèm luận hào động theo 7 quy tắc Chu Hy với lời hào/thoán từ.
+- **Sơ đồ quẻ**: mỗi nút đều vẽ hình quẻ — quẻ chủ, quẻ biến, đối ứng (đổi Nội/Ngoại), gương, tổng, **Complement (đảo cả sáu hào), Hỗ, Anti** và **6 phép chu kỳ Evolution +32 → CycleNext +1** của `DM64`; mỗi nút kèm số hào khác và quan hệ ngũ hành, luận hào động theo 7 quy tắc Chu Hy.
 - Lịch âm, can chi ngày/tháng/năm/giờ, tiết khí (múi giờ 7).
 - 384 hào từ, kèm đại ý, dự báo, lời khuyên, nguyên văn · Tượng viết, Hán-Việt · Dịch · Giảng (cột F–J của `DM384`), 43 chủ đề luận giải, 81 linh số, 60 hoa giáp.
 
@@ -88,6 +88,15 @@ Sheet 2027 cần các tab (giữ đúng tên cột như bản 2026):
 | `KMQUE` | cảm nhận Khổng Minh cho hào | không |
 
 Riêng cột **T** của `DM64` là quẻ đối ứng dùng cho ma trận Mermaid.
+
+### Dọn tab Sheet 2027
+
+Chỉ giữ đúng các tab mà API và hướng dẫn dùng: `DM64`, `YNghia`, `DM384`, `DM81`, `60-LTHG`, `KMQUE`, `Ma_Tran`, `HUONG_DAN`.
+
+- Ẩn hoặc xoá tab nháp, tab trùng, bản sao năm cũ (2025/2026) khỏi Sheet 2027.
+- Không đặt `Note`/`Ghi_Chu` (ghi chú khách hàng) trong workbook import; nếu cần thì để file riêng ngoài repo.
+- **Không xoá hay đảo cột** trong 8 tab: `Code.gs` đọc theo chỉ số cột cố định (Q–AC của `DM64`, F–J của `DM384`). Cột mới chỉ được thêm ở cuối.
+- Sau khi dọn, chạy `selfTest()` trong Apps Script, rồi **Deploy → Manage deployments → Edit → New version**.
 
 ### 2. Tạo Apps Script
 
@@ -202,7 +211,7 @@ node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs tes
 
 - `engine.test.mjs`: 64 quẻ/bát cung, nạp giáp, lục thân, ngũ hành, lịch âm (Tết 2024/2025), can chi, tuần không, bàn Lục Hào, 15 phép số học, quan hệ quẻ.
 - `data.test.mjs`: hợp đồng dữ liệu (64 quẻ, 64 văn bản, 43 chủ đề, 384 hào, 81 linh số, 60 hoa giáp).
-- `sodo.test.mjs`: toán biến đổi quẻ (biến, đối ứng, gương, tổng) và 7 quy tắc Chu Hy trên mọi tổ hợp quẻ × kiểu hào động.
+- `sodo.test.mjs`: toán biến đổi quẻ (biến, đối ứng, gương, tổng, 6 phép chu kỳ) và 7 quy tắc Chu Hy trên mọi tổ hợp quẻ × kiểu hào động; kiểm tra mỗi nút sơ đồ đều có hình quẻ và bảng sáu hào chủ ↔ biến.
 - `mermaid.test.mjs`: ma trận Mermaid sinh đúng 37 cạnh, 33 cạnh tô màu, chỉ số `linkStyle` khớp nhóm màu.
 - `version.test.mjs`: version đồng bộ giữa package, web, Apps Script và README.
 
