@@ -1,4 +1,5 @@
 // Kho dữ liệu: nạp JSON tĩnh, có thể đồng bộ đè từ Apps Script (Sheet 2027).
+import { APP_VERSION } from './version.js';
 
 const store = {
   list: [],
@@ -13,10 +14,113 @@ const store = {
   api: null,
 };
 
-async function getJSON(path) {
-  const res = await fetch(new URL(path, document.baseURI), { cache: 'no-cache' });
+// Cache JSON trong IndexedDB: mở lại trang đọc từ máy, tự làm mới bằng ETag.
+// Khóa kèm APP_VERSION để bản web mới không dùng dữ liệu cache của bản cũ.
+const CACHE_DB = 'kd-json';
+const CACHE_STORE = 'files';
+const CACHE_TTL_MS = 10 * 60 * 1000;
+let cacheDbPromise = null;
+
+function cacheKey(path) {
+  return `${path}?v=${APP_VERSION}`;
+}
+
+function pruneCache(db) {
+  try {
+    const tx = db.transaction(CACHE_STORE, 'readwrite');
+    const os = tx.objectStore(CACHE_STORE);
+    const req = os.getAllKeys();
+    req.onsuccess = () => {
+      const suffix = `?v=${APP_VERSION}`;
+      for (const key of req.result || []) {
+        if (typeof key === 'string' && key.includes('?v=') && !key.endsWith(suffix)) os.delete(key);
+      }
+    };
+  } catch {
+    // Không dọn được thì thôi, không ảnh hưởng nạp dữ liệu.
+  }
+}
+
+function openCacheDb() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  if (!cacheDbPromise) {
+    cacheDbPromise = new Promise((resolve) => {
+      let req;
+      try { req = indexedDB.open(CACHE_DB, 1); } catch { resolve(null); return; }
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (db.objectStoreNames.contains(CACHE_STORE)) db.deleteObjectStore(CACHE_STORE);
+        db.createObjectStore(CACHE_STORE, { keyPath: 'key' });
+      };
+      req.onsuccess = () => {
+        resolve(req.result);
+        pruneCache(req.result);
+      };
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    });
+  }
+  return cacheDbPromise;
+}
+
+async function cacheRead(key) {
+  const db = await openCacheDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const req = db.transaction(CACHE_STORE, 'readonly').objectStore(CACHE_STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function cacheWrite(key, entry) {
+  const db = await openCacheDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(CACHE_STORE, 'readwrite');
+    tx.objectStore(CACHE_STORE).put({ key, ...entry });
+    tx.onerror = () => {};
+  } catch {
+    // IndexedDB bị chặn (chế độ riêng tư) — bỏ qua, vẫn chạy bằng mạng.
+  }
+}
+
+async function fetchJSON(path, etag) {
+  const res = await fetch(new URL(path, document.baseURI), {
+    cache: 'no-cache',
+    headers: etag ? { 'If-None-Match': etag } : undefined,
+  });
+  if (res.status === 304) return { notModified: true, etag };
   if (!res.ok) throw new Error(`Không tải được ${path} (${res.status})`);
-  return res.json();
+  return { data: await res.json(), etag: res.headers.get('etag') || '' };
+}
+
+function revalidateJSON(path, key, hit) {
+  fetchJSON(path, hit.etag)
+    .then((fresh) => {
+      if (fresh.notModified) {
+        cacheWrite(key, { ...hit, at: Date.now() });
+      } else {
+        cacheWrite(key, { at: Date.now(), etag: fresh.etag, data: fresh.data });
+      }
+    })
+    .catch(() => {});
+}
+
+async function getJSON(path) {
+  const key = cacheKey(path);
+  const hit = await cacheRead(key);
+  if (hit && hit.data) {
+    if (Date.now() - (hit.at || 0) > CACHE_TTL_MS) revalidateJSON(path, key, hit);
+    return hit.data;
+  }
+  const fresh = await fetchJSON(path);
+  cacheWrite(key, { at: Date.now(), etag: fresh.etag, data: fresh.data });
+  return fresh.data;
 }
 
 const API_TIMEOUT_MS = 4000;

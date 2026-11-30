@@ -1,6 +1,6 @@
 # Kinh Dịch 2027
 
-**Phiên bản:** v2027.5.0 · [GitHub Releases](../../releases)
+**Phiên bản:** v2027.5.1 · [GitHub Releases](../../releases)
 
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
@@ -12,6 +12,8 @@ Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook
 - 384 hào từ, kèm đại ý, dự báo, lời khuyên, nguyên văn · Tượng viết, Hán-Việt · Dịch · Giảng (cột F–J của `DM384`), 43 chủ đề luận giải, 81 linh số, 60 hoa giáp.
 
 Không cần build, không thư viện ngoài. Chạy được cả trên GitHub Pages, máy local, và nối trực tiếp Sheet 2027 qua Apps Script.
+
+- **Nạp nhanh**: JSON được giữ trong IndexedDB (`kd-json`, khóa kèm phiên bản web). Mở lại trang đọc ngay từ máy — lần hai không tải lại dữ liệu; sau 10 phút app tự hỏi ETag máy chủ và chỉ tải lại khi file đổi (304 gần như 0 byte). Các module JS có `modulepreload`. Trình duyệt chặn IndexedDB (chế độ riêng tư) thì tự quay về tải mạng như cũ.
 
 ## Chạy thử tại máy
 
@@ -30,7 +32,7 @@ assets/css/app.css
 assets/js/
   core.js        hằng số Kinh Dịch, bát cung, nạp giáp, lục thân, ngũ hành
   calendar.js    lịch âm, can chi, tiết khí, tuần không
-  data.js        kho dữ liệu + nạp từ API/JSON
+  data.js        kho dữ liệu + nạp từ API/JSON + cache IndexedDB
   liuyao.js      bàn Lục Hào (hào động, phục thần, quẻ biến)
   sodo.js        sơ đồ quẻ (biến, đối ứng, gương, tổng) và quy tắc luận hào động
   numerology.js  15 phép số học, 2 chuỗi → quẻ
