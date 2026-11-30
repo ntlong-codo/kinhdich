@@ -64,7 +64,7 @@ function main() {
   let committed = false;
   try {
     writeVersion(next);
-    console.log('· Đã đồng bộ package.json, assets/js/version.js, apps-script/Code.gs, README.md.');
+    console.log('· Đã đồng bộ package.json, assets/js/version.js, README.md (Code.gs không còn số phiên bản).');
     console.log('· Chạy test…');
     runTests();
 

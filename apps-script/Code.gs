@@ -15,7 +15,6 @@
  */
 
 const API_CFG = {
-  VERSION: '2027.5.4',
   SHEETS: {
     dm64: 'DM64',
     ynghia: 'YNghia',
@@ -46,7 +45,7 @@ function doGet(e) {
     var action = p.action || 'ping';
     var data;
     if (action === 'ping') {
-      data = { ok: true, version: API_CFG.VERSION, actions: ['ping', 'all', 'lines'] };
+      data = { ok: true, actions: ['ping', 'all', 'lines'] };
     } else if (action === 'all') {
       data = apiAll_();
     } else if (action === 'lines') {
@@ -240,9 +239,8 @@ function buildAll_(src) {
 
   var payload = {
     ok: true,
-    version: API_CFG.VERSION,
     source: 'Sheet 2027 (Apps Script)',
-    hexagrams: { version: API_CFG.VERSION, source: ['Sheet 2027'], list: list },
+    hexagrams: { source: ['Sheet 2027'], list: list },
     texts: textsAll,
     topics: topics,
     linhso: linhso,
@@ -314,7 +312,7 @@ function apiLines_(hexParam) {
 
   var count = Object.keys(out).length;
   if (!count) throw new Error('DM384 không có hào nào cho quẻ ' + hex + '.');
-  return { ok: true, version: API_CFG.VERSION, hex: hex, count: count, lines: out };
+  return { ok: true, hex: hex, count: count, lines: out };
 }
 
 /* ---------- Tiện ích ---------- */

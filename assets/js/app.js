@@ -12,7 +12,7 @@ import { buildBoard } from './liuyao.js';
 import { movingRule, relationTargets } from './sodo.js';
 import {
   analysisHTML, boardHTML, bigHexSearchResults, hexDetailHTML, lineCompareHTML, lineDetailHTML,
-  calendarPills, diagram, elementPill, esc, sodoHTML,
+  calendarPills, diagram, elementPill, esc, linhsoHTML, sodoHTML,
 } from './render.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -259,24 +259,17 @@ async function showHexDetail(id) {
 const NUM_METHOD_ORDER = ['ha-lac', 'leibniz', 'c8-mai-hoa', 'tach-doi', 'c2-nua-so', 'don-384', 'don-64', 'don-128'];
 
 function numberScreenHTML() {
-  const opts = NUM_METHOD_ORDER.map((key) => {
-    const m = METHODS.find((x) => x.key === key);
-    if (!m) return '';
-    return `<option value="${esc(m.key)}"${m.key === state.numMethod ? ' selected' : ''}>${esc(m.label)}</option>`;
-  }).join('');
   return `${banner()}
     <form id="numForm" class="card" autocomplete="off">
       <div class="card-title"><h2>Nhập dãy số</h2><span class="pill gold">Một chuỗi · hào động</span></div>
       <div class="field"><label for="numInput">Dãy số hoặc chuỗi</label>
         <input type="text" id="numInput" inputmode="numeric" placeholder="Số điện thoại, số xe, mã số…" value="${esc(state.numInput)}"></div>
-      <div class="field"><label for="numMethod">Cách tính</label>
-        <select id="numMethod">${opts}</select></div>
       <div class="field"><label for="numDate">Thời điểm</label>
         <input type="datetime-local" id="numDate" value="${esc(state.numDateStr)}"></div>
       <button class="btn block" type="submit">Luận dãy số</button>
-      <div class="method-note">Sáu cách chuẩn 2026: C6 Hà Lạc, C7 Leibniz, C8 Mai Hoa, C1 tách đôi, C2 nửa số, C3 384 Khổng Minh. C4 ÷64 và C5 ÷128 là bổ sung. Kết quả tô đỏ hào động, có thể đổi hào để xem ngay quẻ biến và sơ đồ 12 phép.</div>
+      <div class="method-note">Kết quả của cả tám cách hiện cùng lúc; chạm vào cách muốn xem để mở quẻ chủ, hào động, quẻ biến. Sáu cách chuẩn 2026 là C6 Hà Lạc, C7 Leibniz, C8 Mai Hoa, C1 tách đôi, C2 nửa số, C3 384 Khổng Minh; C4 ÷64 và C5 ÷128 là bổ sung.</div>
     </form>
-    <div id="numOut"><div class="card"><p class="muted">Nhập một dãy số để xem quẻ chủ, hào động, quẻ biến và đối chiếu tám cách tính.</p></div></div>`;
+    <div id="numOut"><div class="card"><p class="muted">Nhập một dãy số để xem kết quả của cả tám cách tính; chạm vào một cách để xem chi tiết.</p></div></div>`;
 }
 
 const NUT = {
@@ -405,51 +398,73 @@ async function runNumbers(opts = {}) {
   state.numDateStr = $('#numDate').value || state.numDateStr;
   state.numDone = true;
   const cal = calendarInfo(dateFromInput(state.numDateStr));
-  const methodKey = $('#numMethod')?.value || state.numMethod;
-  state.numMethod = methodKey;
-  const list = METHODS.filter((m) => m.kind === 'single' && m.key !== 'so-rieng').map((m) => {
-    try { return { m, r: analyze(m.key, s, '', cal) }; } catch (err) { return { m, error: err.message }; }
-  });
-  const rows = list.map(({ m, r, error }) => {
-    if (error) return `<tr><td>${esc(m.label)}</td><td colspan="4" class="muted">${esc(error)}</td></tr>`;
-    const side = r.sides[0];
-    if (!side) return '';
-    const picked = m.key === methodKey ? ' class="picked"' : '';
-    return `<tr${picked}>
-      <td style="text-align:left">${esc(m.label)}<span class="mini">${esc(m.key)}</span></td>
-      <td style="text-align:left">${side.hex ? `${esc(shortNameOf(side.hex))}<span class="mini">Quẻ ${side.hex.id}</span>` : '—'}</td>
-      <td>${side.moving ? side.moving.line : '—'}</td>
-      <td>${side.moving && side.moving.bian ? esc(shortNameOf(side.moving.bian)) : '—'}</td>
-      <td>${side.linhso ? `<span class="pill gold">${esc(side.linhso.id)}</span><span class="mini">${esc(side.linhso.grade || '')}</span>` : '—'}</td>
-    </tr>`;
-  }).join('');
 
-  const quick = analyze(methodKey, s, '', cal);
-  const hasMain = quick.main && quick.main.hex;
+  const list = NUM_METHOD_ORDER.map((key) => {
+    const m = METHODS.find((x) => x.key === key);
+    if (!m) return null;
+    try { return { m, r: analyze(m.key, s, '', cal) }; } catch (err) { return { m, error: err.message }; }
+  }).filter(Boolean);
+
+  const usable = list.filter((x) => x.r && x.r.main && x.r.main.hex);
+  let methodKey = NUM_METHOD_ORDER.includes(state.numMethod) ? state.numMethod : (usable.length ? usable[0].m.key : null);
+  state.numMethod = methodKey;
+
+  const quick = methodKey ? analyze(methodKey, s, '', cal) : null;
+  const hasMain = !!(quick && quick.main && quick.main.hex);
   state.numAutoLine = hasMain && quick.main.moving ? quick.main.moving.line : null;
   if (hasMain && state.numMoving) applyMovingOverride(quick, state.numMoving);
+
+  const linh = (() => {
+    try {
+      const side = analyze('linh-so-80', s, '', cal).sides[0];
+      return side ? side.linhso : null;
+    } catch { return null; }
+  })();
+
+  const activeMoving = hasMain ? quick.main.moving : null;
+  const ways = list.map(({ m, r, error }) => {
+    const active = m.key === methodKey;
+    if (error || !r || !r.sides[0]) {
+      return `<button type="button" class="num-way empty${active ? ' active' : ''}" data-action="num-way" data-key="${esc(m.key)}" aria-pressed="${active}">
+        <span class="k">${esc(m.label)}</span><span class="q">—</span><span class="meta">${esc(error || 'Không lập quẻ')}</span></button>`;
+    }
+    const side = r.sides[0];
+    const hex = active && hasMain ? quick.main.hex : side.hex;
+    const moving = active ? activeMoving : side.moving;
+    const meta = hex
+      ? `Quẻ ${hex.id}${moving ? ` · động ${moving.line}${moving.bian ? ` → ${esc(shortNameOf(moving.bian))}` : ''}` : ' · tĩnh'}`
+      : 'Không lập quẻ';
+    return `<button type="button" class="num-way${active ? ' active' : ''}" data-action="num-way" data-key="${esc(m.key)}" aria-pressed="${active}">
+      <span class="k">${esc(m.label)}</span>
+      <span class="q">${hex ? esc(shortNameOf(hex)) : '—'}</span>
+      <span class="meta">${meta}</span></button>`;
+  }).join('');
+
   await ensureTopics();
   const topics = getStore().topics;
-  const detail = analysisHTML(quick, { topics, topicIndex: -1, methodLabel: quick.method.label });
+  const detail = hasMain ? analysisHTML(quick, { topics, topicIndex: -1, methodLabel: quick.method.label }) : '';
 
-  $('#numOut').innerHTML = `${hasMain ? `${readingHeroHTML(quick, state.numDateStr)}
-    ${numTransformHTML(quick, state.numDateStr)}
-    ${lineCompareHTML(quick.main.hex, quick.main.moving ? [quick.main.moving.line] : [], cal)}` : `<div class="card"><div class="banner">Cách ${esc(quick.method.label)} không cho ra quẻ với dãy này (dư gập về 0). Chọn cách khác để xem quẻ chủ và hào động.</div></div>`}
-    <details class="reading-details">
+  const out = [`<div class="card">
+      <div class="card-title"><h3>Kết quả theo tám cách</h3><span class="pill">${esc(s)}</span></div>
+      ${calendarPills(cal)}
+      <div class="num-ways">${ways}</div>
+      <div class="method-note">Chạm một ô để xem quẻ chủ, hào động, quẻ biến và luận giải của cách đó bên dưới. Linh số đứng riêng, không lập quẻ.</div>
+      ${linh ? `<div style="margin-top:12px">${linhsoHTML(linh)}</div>` : ''}
+    </div>`];
+  if (hasMain) {
+    out.push(readingHeroHTML(quick, state.numDateStr));
+    out.push(numTransformHTML(quick, state.numDateStr));
+    out.push(lineCompareHTML(quick.main.hex, quick.main.moving ? [quick.main.moving.line] : [], cal));
+    out.push(`<details class="reading-details">
       <summary>Luận giải đầy đủ — hào động, quẻ biến, chủ đề, hào từ</summary>
       <div class="body analysis-embed">${detail}</div>
-    </details>
-    <div class="card">
-      <div class="card-title"><h3>Đối chiếu các phép</h3><span class="pill">${esc(s)}</span></div>
-      ${calendarPills(cal)}
-      <div class="scroll-x" style="margin-top:12px">
-        <table class="board num-table" style="min-width:0">
-          <thead><tr><th>Phương pháp</th><th>Quẻ</th><th>Động</th><th>Biến</th><th>Linh số</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
-      <div class="note">Dòng tô sáng là cách đang chọn. Các cách khác chỉ để đối chiếu; linh số đứng riêng, không lập quẻ. “Số riêng ÷ 64” trùng C4 với một dãy nên không lặp ở bảng này.</div>
-    </div>`;
+    </details>`);
+  } else {
+    out.push(`<div class="card"><div class="banner">${quick
+      ? `Cách ${esc(quick.method.label)} không cho ra quẻ với dãy này (dư gập về 0).`
+      : 'Không có cách nào lập được quẻ cho dãy này.'} Chạm ô khác để xem quẻ chủ và hào động.</div></div>`);
+  }
+  $('#numOut').innerHTML = out.join('');
 }
 
 function shortNameOf(h) {
@@ -469,7 +484,7 @@ function docHTML() {
       <li>Quy ước quái: 1 Càn, 2 Đoài, 3 Ly, 4 Chấn, 5 Tốn, 6 Khảm, 7 Cấn, 8 Khôn.</li>
     </ul>
     <h3>2. Một chuỗi → quẻ (sáu cách chuẩn 2026)</h3>
-    <p class="muted">Sáu cách dưới đây lấy đúng công thức tab đầu workbook 2026 (C6, C7, C8, C1, C2, C3); kết quả đã đối chiếu với dãy mẫu 0336525312.</p>
+    <p class="muted">Sáu cách dưới đây lấy đúng công thức tab đầu workbook 2026 (C6, C7, C8, C1, C2, C3); kết quả đã đối chiếu với dãy mẫu 0336525312. Trang Dãy số tính sẵn cả tám cách và hiện kết quả cùng lúc — chạm vào ô của cách nào để xem quẻ chủ, hào động và quẻ biến của cách đó.</p>
     <ul>
       <li><strong>C1 · Tách đôi ÷ 8:</strong> chặt dãy làm đôi (nửa đầu làm tròn xuống) — nửa đầu → Ngoại, phần còn lại → Nội, cộng chữ số từng nửa ÷ 8; hào động = tổng chữ số cả dãy ÷ 6. (Dãy mẫu: Cấu 44, hào 6.)</li>
       <li><strong>C2 · Nửa số ÷ 8:</strong> nửa đầu → Nội, nửa sau → Ngoại, lấy nguyên số từng nửa ÷ 8 (dư 0 → 8); hào động = tổng chữ số ÷ 6. (Thăng 46, hào 6.)</li>
@@ -484,7 +499,7 @@ function docHTML() {
     <ul>
       <li><strong>Ngũ hành dãy:</strong> số nút (tổng chữ số rút gọn 1–9) chiếu Lạc Thư — 1 Khảm Thủy, 2 Khôn Thổ, 3 Chấn Mộc, 4 Tốn Mộc, 5 Trung cung Thổ, 6 Càn Kim, 7 Đoài Kim, 8 Cấn Thổ, 9 Ly Hỏa.</li>
       <li><strong>Linh số (vòng 80):</strong> lấy 4 số cuối của dãy, chia vòng 80 (dư 0 → 80). Dãy từ 81 trở lên rơi vào 1 thì tra lời linh số 81 — linh số 1 chỉ dành riêng cho số 1. Linh số đứng riêng, không dùng để lập quẻ.</li>
-      <li><strong>Trùng lặp:</strong> “Số riêng ÷ 64” với một dãy cho cùng kết quả C4 nên đã ẩn khỏi bảng đối chiếu; trước đây C4 và C6 cùng dùng tổng chữ số, nay C4 dùng nguyên số, C6 vẫn dùng tổng chữ số.</li>
+      <li><strong>Trùng lặp:</strong> “Số riêng ÷ 64” với một dãy cho cùng kết quả C4 nên không hiện trong lưới kết quả; trước đây C4 và C6 cùng dùng tổng chữ số, nay C4 dùng nguyên số, C6 vẫn dùng tổng chữ số.</li>
     </ul>
     <h3>3. Lục Hào</h3>
     <ul>
@@ -628,12 +643,6 @@ function onChange(e) {
     state.method = t.value;
     const m = METHODS.find((x) => x.key === state.method);
     $('#methodNote').textContent = m ? m.note : '';
-  } else if (t.id === 'numMethod') {
-    state.numMethod = t.value;
-    if (state.numDone) {
-      state.numMoving = null;
-      runNumbers();
-    }
   } else if (t.id === 'topicSel') {
     state.topicIndex = Number(t.value);
     const topic = getStore().topics[state.topicIndex];
@@ -683,6 +692,14 @@ function onClick(e) {
   const act = e.target.closest('[data-action]');
   if (!act) return;
   if (act.dataset.action === 'line') { showLine(act); }
+  if (act.dataset.action === 'num-way') {
+    const key = act.dataset.key;
+    if (!key || key === state.numMethod) return;
+    state.numMethod = key;
+    state.numMoving = null;
+    runNumbers();
+    return;
+  }
   if (act.dataset.action === 'num-moving') {
     const raw = act.dataset.line;
     state.numMoving = raw === 'auto' ? null : Number(raw);
@@ -759,7 +776,7 @@ function setSource() {
   const s = getStore();
   const el = $('#dataSource');
   el.textContent = s.source === 'JSON tĩnh (repo)' ? 'JSON' : (s.api ? 'Sheet 2027' : s.source);
-  el.title = `${s.source}${s.version ? ` · API ${s.version}` : ''} · web v${APP_VERSION}`;
+  el.title = `${s.source} · web v${APP_VERSION}`;
 }
 
 async function boot() {

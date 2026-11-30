@@ -1,11 +1,11 @@
 # Kinh Dịch 2027
 
-**Phiên bản:** v2027.5.4 · [GitHub Releases](../../releases)
+**Phiên bản:** v2027.5.5 · [GitHub Releases](../../releases)
 
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
-- **Dãy số** (tab đầu, mặc định): nhập một dãy, chọn **cách tính** rồi luận → quẻ chủ, hào động tô đỏ, quẻ biến, quẻ đối ứng, Complement, Hỗ… kèm khối **“Biến đổi & ảnh hưởng”**, thanh đổi hào 1–6, **bảng sáu hào chủ ↔ biến** (lục thân, chi, ngũ hành, tuần không, vượng, thế/ứng), luận giải đầy đủ và bảng đối chiếu các phép (dòng đang chọn được tô sáng).
-- **Sáu cách chuẩn theo workbook 2026** (tab đầu, đã đối chiếu dãy mẫu 0336525312): **C6** Hà Lạc (tổng chữ số ÷ 64), **C7** Leibniz (chẵn/lẻ 6 số cuối), **C8** Mai Hoa chia nửa (nguyên số nửa đầu → Ngoại, nửa sau → Nội ÷ 8), **C1** tách đôi (tổng chữ số hai nửa ÷ 8), **C2** nửa số (nguyên số hai nửa ÷ 8, nửa đầu → Nội), **C3** 384 Khổng Minh (nguyên số ÷ 384 tra bảng 384). C4 ÷ 64 và C5 ÷ 128 là bổ sung. “Số riêng ÷ 64” với một dãy trùng C4 nên không lặp trong bảng đối chiếu; linh số đứng riêng, không lập quẻ.
+- **Dãy số** (tab đầu, mặc định): nhập một dãy rồi luận → hiện ngay kết quả của **cả tám cách** (quẻ, hào động, quẻ biến); chạm vào ô của cách nào để xem quẻ chủ, hào động tô đỏ, quẻ biến, quẻ đối ứng, Complement, Hỗ… kèm khối **“Biến đổi & ảnh hưởng”**, thanh đổi hào 1–6, **bảng sáu hào chủ ↔ biến** (lục thân, chi, ngũ hành, tuần không, vượng, thế/ứng) và luận giải đầy đủ; ô đang chọn được tô sáng.
+- **Sáu cách chuẩn theo workbook 2026** (tab đầu, đã đối chiếu dãy mẫu 0336525312): **C6** Hà Lạc (tổng chữ số ÷ 64), **C7** Leibniz (chẵn/lẻ 6 số cuối), **C8** Mai Hoa chia nửa (nguyên số nửa đầu → Ngoại, nửa sau → Nội ÷ 8), **C1** tách đôi (tổng chữ số hai nửa ÷ 8), **C2** nửa số (nguyên số hai nửa ÷ 8, nửa đầu → Nội), **C3** 384 Khổng Minh (nguyên số ÷ 384 tra bảng 384). C4 ÷ 64 và C5 ÷ 128 là bổ sung. “Số riêng ÷ 64” với một dãy trùng C4 nên không hiện trong lưới kết quả; linh số đứng riêng, không lập quẻ.
 - Nhập **hai chuỗi** (số điện thoại, năm sinh, họ tên…) → một quẻ, có hào động và quẻ biến.
 - **Bàn Lục Hào** cho 64 quẻ: nạp giáp, lục thân, lục thú, thế/ứng, tuần không, vượng suy theo tháng lệnh, phục thần.
 - **Sơ đồ quẻ**: mỗi nút đều vẽ hình quẻ — quẻ chủ, quẻ biến, đối ứng (đổi Nội/Ngoại), gương, tổng, **Complement (đảo cả sáu hào), Hỗ, Anti** và **6 phép chu kỳ Evolution +32 → CycleNext +1** của `DM64`; mỗi nút kèm số hào khác và quan hệ ngũ hành, luận hào động theo 7 quy tắc Chu Hy.
@@ -135,7 +135,7 @@ window.KD_CONFIG = {
 
 Khi có `API_URL`, site ưu tiên dữ liệu Sheet cho 64 quẻ, văn bản, chủ đề, linh số và **hào** (`action=lines&hex=…`); mất mạng/lỗi API thì tự quay về JSON trong repo. Mỗi lời gọi Sheet chờ tối đa 4 giây, quá hạn cũng dùng JSON để không chặn giao diện. Huy hiệu nguồn ở header hiện `Sheet 2027` hoặc `JSON`.
 
-Sau mỗi lần sửa code `.gs`, phải **Deploy → Manage deployments → Edit → New version** thì URL mới cập nhật.
+Sau mỗi lần sửa code `.gs`, phải **Deploy → Manage deployments → Edit → New version** thì URL mới cập nhật. `Code.gs` không nhúng số phiên bản web, nên các bản chỉ sửa giao diện/logic phía web không cần deploy lại Apps Script.
 
 ### Token (tùy chọn)
 
@@ -180,7 +180,7 @@ npm run release -- --edition "bản 2028"
 
 Script `tools/release.mjs` sẽ:
 
-1. Tăng version đồng bộ trong `package.json`, `assets/js/version.js`, `apps-script/Code.gs`, `README.md`.
+1. Tăng version đồng bộ trong `package.json`, `assets/js/version.js`, `README.md` (không đụng `apps-script/Code.gs`).
 2. Chạy `npm test`; test không qua thì dừng, chưa commit.
 3. Commit toàn bộ thay đổi và tạo tag annotated `v2027.x.y`.
 4. Xuất bản dự phòng `../backups/kinhdich-2027.x.y.zip`.
@@ -218,7 +218,7 @@ node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs tes
 - `data.test.mjs`: hợp đồng dữ liệu (64 quẻ, 64 văn bản, 43 chủ đề, 384 hào, 81 linh số, 60 hoa giáp).
 - `sodo.test.mjs`: toán biến đổi quẻ (biến, đối ứng, gương, tổng, 6 phép chu kỳ) và 7 quy tắc Chu Hy trên mọi tổ hợp quẻ × kiểu hào động; kiểm tra mỗi nút sơ đồ đều có hình quẻ và bảng sáu hào chủ ↔ biến.
 - `mermaid.test.mjs`: ma trận Mermaid sinh đúng 37 cạnh, 33 cạnh tô màu, chỉ số `linkStyle` khớp nhóm màu.
-- `version.test.mjs`: version đồng bộ giữa package, web, Apps Script và README.
+- `version.test.mjs`: version đồng bộ giữa package, web, README; `Code.gs` không nhúng số phiên bản.
 
 ## Quyền riêng tư
 

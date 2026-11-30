@@ -9,9 +9,8 @@ export const LOCAL_ONLY = new Set(['assets/js/config.js']);
 
 const PKG = path.join(ROOT, 'package.json');
 const WEB = path.join(ROOT, 'assets/js/version.js');
-const GS = path.join(ROOT, 'apps-script/Code.gs');
 const README = path.join(ROOT, 'README.md');
-export const VERSION_FILES = [PKG, WEB, GS, README];
+export const VERSION_FILES = [PKG, WEB, README];
 
 export function git(args, { capture = true } = {}) {
   const out = execFileSync('git', args, {
@@ -49,10 +48,6 @@ export function writeVersion(version) {
   fs.writeFileSync(PKG, `${JSON.stringify(pkg, null, 2)}\n`);
 
   fs.writeFileSync(WEB, `// Sinh bởi tools/release.mjs — không sửa tay.\n// Phiên bản hiển thị trên web và dùng cho quy trình phát hành.\nexport const APP_VERSION = '${version}';\nexport const BUILD_DATE = '${today()}';\n`);
-
-  const gs = fs.readFileSync(GS, 'utf8');
-  if (!/VERSION:\s*'[^']*'/.test(gs)) throw new Error('Không tìm thấy API_CFG.VERSION trong apps-script/Code.gs');
-  fs.writeFileSync(GS, gs.replace(/VERSION:\s*'[^']*'/, `VERSION: '${version}'`));
 
   let readme = fs.readFileSync(README, 'utf8');
   const line = `**Phiên bản:** v${version} · [GitHub Releases](../../releases)`;
