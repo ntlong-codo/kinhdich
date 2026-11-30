@@ -27,6 +27,9 @@ test('hexagrams.json: 64 quẻ duy nhất, có lục hào và biến quẻ', () 
     for (const id of Object.values(h.transforms)) {
       if (id != null) assert.ok(hexagrams.list.some((x) => x.id === id), `transform trỏ tới quẻ ${id}`);
     }
+    for (const key of ['complement', 'reverse', 'mirror', 'opposite', 'nuclear', 'anti', 'evolution', 'regression', 'resonance', 'conflict', 'balance', 'cycleNext']) {
+      assert.ok(h.transforms[key], `quẻ ${h.id} thiếu transform ${key}`);
+    }
   }
 });
 

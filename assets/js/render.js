@@ -358,6 +358,17 @@ function sodoRelationNode(rel, hex, moving, dateStr) {
   </a>`;
 }
 
+function sodoMoreRow(rel, hex, moving, dateStr) {
+  if (!rel.target) return '';
+  const t = rel.target;
+  const diffText = rel.self ? 'Trùng quẻ chủ' : `${rel.diff} hào khác`;
+  return `<a class="sodo-more-row" href="${sodoHref(t.id, moving, dateStr)}" title="${esc(rel.help)}">
+    <span class="sodo-more-name"><strong>${esc(rel.label)}</strong><span class="muted small">${esc(rel.desc)}</span></span>
+    <span class="sodo-more-target">Quẻ ${t.id} · ${esc(shortName(t))}</span>
+    <span class="muted small">${diffText}</span>
+  </a>`;
+}
+
 function sodoTuanReading(ref, ctx) {
   const { hex, texts, rule } = ctx;
   const target = ref.side === 'main' ? hex : rule.bian;
@@ -423,6 +434,8 @@ function sodoLineReading(ref, ctx) {
 export function sodoHTML({ hex, moving = [], cal, dateStr = '', board, bianBoard, texts, mainLines, bianLines, rule, rels, pending = false }) {
   const R = rule || movingRule(hex, moving);
   const RL = rels || relationTargets(hex, moving);
+  const mainRels = RL.filter((rel) => (rel.group || 'main') === 'main');
+  const moreRels = RL.filter((rel) => rel.group === 'more');
   const ctx = { hex, rule: R, board, bianBoard, texts, mainLines, bianLines, pending };
   const movs = board ? board.lines.filter((l) => l.moving) : [];
   const readings = R.refs.map((ref) => {
@@ -450,9 +463,13 @@ export function sodoHTML({ hex, moving = [], cal, dateStr = '', board, bianBoard
           ? movs.map((l) => `<span class="pill red">Hào ${l.n} ${LINE_NAMES[l.n]} · ${esc(l.relative)} ${esc(l.branch)}${l.bian ? ` → ${esc(l.bian.relative)} ${esc(l.bian.branch)}` : ''}</span>`).join('')
           : '<span class="pill">Không hào động</span>'}</div>
       </div>
-      ${RL.map((rel) => sodoRelationNode(rel, hex, moving, dateStr)).join('')}
+      ${mainRels.map((rel) => sodoRelationNode(rel, hex, moving, dateStr)).join('')}
     </div>
-    <div class="sodo-help">Biến: lật hào động · Đối ứng: đổi Nội/Ngoại · Gương: đảo trong từng quái · Tổng: lật cả sáu hào. Chạm một thẻ để mở quẻ đó.</div>
+    ${moreRels.length ? `<div class="sodo-more">
+      <div class="sodo-more-title">Biến đổi khác <span class="muted small">cột DM64</span></div>
+      <div class="sodo-more-grid">${moreRels.map((rel) => sodoMoreRow(rel, hex, moving, dateStr)).join('')}</div>
+    </div>` : ''}
+    <div class="sodo-help">Biến: lật hào động · Đối ứng: đổi Nội/Ngoại · Gương: đảo trong từng quái · Tổng: đảo trên dưới · Complement: lật cả sáu hào. Chạm một thẻ để mở quẻ đó.</div>
   </div>
 
   <div class="card tight sodo-rule-card">
@@ -484,6 +501,7 @@ export function hexDetailHTML(h, texts, lines, activeLine) {
   const trans = h.transforms || {};
   const trNames = {
     complement: 'Phản', reverse: 'Đảo', mirror: 'Gương', opposite: 'Đối ứng', nuclear: 'Hỗ', anti: 'Phản đảo',
+    evolution: 'Tiến +32', regression: 'Lùi +16', resonance: 'Hợp +8', conflict: 'Xung +4', balance: 'Ổn +2', cycleNext: 'Chu kỳ +1',
   };
   return `<div class="card">
     <div class="hex-main">
@@ -495,6 +513,7 @@ export function hexDetailHTML(h, texts, lines, activeLine) {
         <div style="margin-top:6px">${elementPill(h.element)} <span class="pill gold">${esc(h.palace.name)} · ${esc(h.palace.type)}</span> <span class="pill">Thế ${h.palace.shi} / Ứng ${h.palace.ying}</span></div>
         <div class="small muted" style="margin-top:4px">${esc(trigramText(h))}</div>
         <div style="margin-top:8px">${['complement', 'reverse', 'mirror', 'opposite', 'nuclear', 'anti'].map((k) => trans[k] && hexById(trans[k]) ? `<span class="pill">${trNames[k]}: ${esc(shortName(hexById(trans[k])))}</span>` : '').join('')}</div>
+        <div style="margin-top:6px">${['evolution', 'regression', 'resonance', 'conflict', 'balance', 'cycleNext'].map((k) => trans[k] && hexById(trans[k]) ? `<span class="pill">${trNames[k]}: ${esc(shortName(hexById(trans[k])))}</span>` : '').join('')}</div>
         <div class="row" style="margin-top:10px">
           <a class="btn small" href="#/ban-que/${h.id}">Lập bàn Lục Hào</a>
           <a class="btn ghost small" href="#/so-do/${h.id}">Sơ đồ quẻ</a>

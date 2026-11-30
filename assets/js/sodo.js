@@ -1,7 +1,7 @@
 // Sơ đồ một quẻ: quẻ biến, đối ứng, gương, tổng và quy tắc luận hào động (Chu Hy).
 
 import { flipBits } from './core.js';
-import { hexByBits } from './data.js';
+import { hexByBits, hexById } from './data.js';
 
 export const LINE_NAMES = ['', 'Sơ', 'Nhị', 'Tam', 'Tứ', 'Ngũ', 'Thượng'];
 
@@ -25,27 +25,94 @@ export const YONG = {
 export const REL_DEFS = [
   {
     key: 'bian',
+    group: 'main',
     label: 'Biến',
     desc: 'Lật hào động',
     help: 'Quẻ biến (之卦): lật Âm/Dương tại các hào động.',
   },
   {
     key: 'opposite',
+    group: 'main',
     label: 'Đối ứng',
     desc: 'Đổi Nội/Ngoại',
-    help: 'Đổi chỗ Nội quái và Ngoại quái cho nhau.',
+    help: 'Opposite (Đối Ứng): đổi chỗ Nội quái và Ngoại quái cho nhau.',
   },
   {
     key: 'mirror',
+    group: 'main',
     label: 'Gương',
-    desc: 'Đảo trong từng quái',
-    help: 'Lật thứ tự ba hào bên trong mỗi quái, giữ nguyên vị trí Nội/Ngoại.',
+    desc: 'Đảo trong quái',
+    help: 'Mirror (Đảo Trong Quái): lật thứ tự ba hào bên trong mỗi quái, giữ nguyên vị trí Nội/Ngoại.',
   },
   {
     key: 'reverse',
+    group: 'main',
     label: 'Tổng',
-    desc: 'Lật ngược 6 hào',
-    help: 'Tổng quái: đảo thứ tự toàn bộ sáu hào, hào 1 thành hào 6 và ngược lại.',
+    desc: 'Đảo trên dưới',
+    help: 'Reverse (綜卦): đảo thứ tự toàn bộ sáu hào, hào 1 thành hào 6 và ngược lại.',
+  },
+  {
+    key: 'complement',
+    group: 'more',
+    label: 'Complement',
+    desc: 'Đảo phản phủ',
+    help: 'Đảo phản phủ (錯卦): lật Âm/Dương tại cả sáu hào.',
+  },
+  {
+    key: 'nuclear',
+    group: 'more',
+    label: 'Nuclear',
+    desc: 'Hỗ',
+    help: 'Hỗ quái: ghép hào 2–3–4 làm Nội quái, 3–4–5 làm Ngoại quái.',
+  },
+  {
+    key: 'anti',
+    group: 'more',
+    label: 'Anti',
+    desc: 'Đảo + phủ',
+    help: 'Đảo thứ tự sáu hào rồi lật Âm/Dương (錯綜).',
+  },
+  {
+    key: 'evolution',
+    group: 'more',
+    label: 'Evolution +32',
+    desc: 'Mạnh lên',
+    help: 'Mạnh lên nếu phát triển đúng hướng (+32).',
+  },
+  {
+    key: 'regression',
+    group: 'more',
+    label: 'Regression +16',
+    desc: 'Lùi bước',
+    help: 'Lùi khi thế yếu (+16).',
+  },
+  {
+    key: 'resonance',
+    group: 'more',
+    label: 'Resonance +8',
+    desc: 'Hợp khí',
+    help: 'Hợp với người cùng khí (+8).',
+  },
+  {
+    key: 'conflict',
+    group: 'more',
+    label: 'Conflict +4',
+    desc: 'Xung khắc',
+    help: 'Xung khắc với đối tượng này (+4).',
+  },
+  {
+    key: 'balance',
+    group: 'more',
+    label: 'Balance +2',
+    desc: 'Ổn định',
+    help: 'Ổn định lại câu chuyện (+2).',
+  },
+  {
+    key: 'cycleNext',
+    group: 'more',
+    label: 'CycleNext +1',
+    desc: 'Chương mới',
+    help: 'Chương mới sau khi chu kỳ trước kết thúc (+1).',
   },
 ];
 
@@ -62,15 +129,32 @@ export function normalizeMoving(lines) {
 export function relationTargets(hex, movingLines = []) {
   const moving = normalizeMoving(movingLines);
   const bits = hex.bits;
-  const targets = {
-    bian: moving.length ? flipBits(bits, moving) : null,
-    opposite: bits.slice(3).concat(bits.slice(0, 3)),
-    mirror: reverseBits(bits.slice(0, 3)).concat(reverseBits(bits.slice(3))),
-    reverse: reverseBits(bits),
+  const tr = hex.transforms || {};
+  const idOf = (b) => { const h = hexByBits(b); return h ? h.id : null; };
+  const notBits = bits.map((b) => 1 - b);
+  const reverseBitsOf = reverseBits(bits);
+  const cycle = (offset) => ((hex.id - 1 + offset) % 64) + 1;
+  const fixed = {
+    opposite: tr.opposite ?? idOf(bits.slice(3).concat(bits.slice(0, 3))),
+    mirror: tr.mirror ?? idOf(reverseBits(bits.slice(0, 3)).concat(reverseBits(bits.slice(3)))),
+    reverse: tr.reverse ?? idOf(reverseBitsOf),
+    complement: tr.complement ?? idOf(notBits),
+    nuclear: tr.nuclear ?? idOf(bits.slice(1, 4).concat(bits.slice(2, 5))),
+    anti: tr.anti ?? idOf(reverseBits(notBits)),
+    evolution: tr.evolution ?? cycle(32),
+    regression: tr.regression ?? cycle(16),
+    resonance: tr.resonance ?? cycle(8),
+    conflict: tr.conflict ?? cycle(4),
+    balance: tr.balance ?? cycle(2),
+    cycleNext: tr.cycleNext ?? cycle(1),
   };
+  const targets = { bian: moving.length ? hexByBits(flipBits(bits, moving)) : null };
+  for (const key of Object.keys(fixed)) {
+    const id = fixed[key];
+    targets[key] = id ? hexById(id) : null;
+  }
   return REL_DEFS.map((def) => {
-    const targetBits = targets[def.key];
-    const target = targetBits ? hexByBits(targetBits) : null;
+    const target = targets[def.key] || null;
     return {
       ...def,
       target,

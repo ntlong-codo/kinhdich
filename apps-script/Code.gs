@@ -15,7 +15,7 @@
  */
 
 const API_CFG = {
-  VERSION: '2027.3.1',
+  VERSION: '2027.4.0',
   SHEETS: {
     dm64: 'DM64',
     ynghia: 'YNghia',
@@ -191,6 +191,12 @@ function buildAll_(src) {
       opposite: idOfBinary(swapHalves_(h.binary)),
       nuclear: idOfBinary(nuclearBits_(h.binary)),
       anti: idOfBinary(notBits_(revBits_(h.binary))),
+      evolution: ((h.id - 1 + 32) % 64) + 1,
+      regression: ((h.id - 1 + 16) % 64) + 1,
+      resonance: ((h.id - 1 + 8) % 64) + 1,
+      conflict: ((h.id - 1 + 4) % 64) + 1,
+      balance: ((h.id - 1 + 2) % 64) + 1,
+      cycleNext: ((h.id - 1 + 1) % 64) + 1,
     };
     var bian = [];
     for (var ln = 1; ln <= 6; ln++) bian.push(idOfBinary(flip_(h.binary, ln)));

@@ -290,6 +290,20 @@ a.sodo-node:hover { border-color: rgba(212, 162, 76, .55); }
 .sodo-move-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .sodo-move-strip .pill { margin: 0; }
 .sodo-help { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: .7rem; color: var(--muted); line-height: 1.5; }
+.sodo-more { margin-top: 10px; }
+.sodo-more-title { display: flex; align-items: baseline; gap: 6px; margin-bottom: 6px; font-family: var(--serif); font-size: .86rem; color: var(--gold-soft); }
+.sodo-more-grid { display: grid; gap: 6px; }
+.sodo-more-row {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 9px;
+  border: 1px solid var(--line); border-radius: 9px; background: #0d1015;
+  color: var(--text); text-decoration: none; font-size: .76rem;
+}
+.sodo-more-row:hover { border-color: rgba(212, 162, 76, .55); }
+.sodo-more-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1; }
+.sodo-more-name strong { font-weight: 600; white-space: nowrap; }
+.sodo-more-name .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sodo-more-target { color: var(--gold-soft); white-space: nowrap; }
+.sodo-more-row > .muted { white-space: nowrap; }
 .sodo-rule { border: 1px solid rgba(212, 162, 76, .3); background: rgba(212, 162, 76, .05); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
 .sodo-rule h3 { margin: 6px 0 4px; font-size: 1rem; }
 .sodo-rule p { margin: 0; font-size: .82rem; color: #cfcac0; }
@@ -310,8 +324,10 @@ a.sodo-node:hover { border-color: rgba(212, 162, 76, .55); }
 .sodo-reading .grade { font-size: .86rem; }
 @media (min-width: 620px) {
   .sodo-map { grid-template-columns: 1fr 1fr; }
+  .sodo-more-grid { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 900px) {
+  .sodo-more-grid { grid-template-columns: 1fr 1fr 1fr; }
   .sodo-map {
     grid-template-columns: 1.15fr 1fr 1fr; align-items: start;
     grid-template-areas: "center bian opposite" "center mirror reverse";

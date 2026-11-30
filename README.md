@@ -1,13 +1,13 @@
 # Kinh Dịch 2027
 
-**Phiên bản:** v2027.3.1 · [GitHub Releases](../../releases)
+**Phiên bản:** v2027.4.0 · [GitHub Releases](../../releases)
 
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
 - Nhập **hai chuỗi** (số điện thoại, năm sinh, họ tên…) → một quẻ, có hào động và quẻ biến.
 - Nhập **một dãy** → thẻ "Luận một dãy" kiểu sim: tách đôi dãy (nửa đầu Ngoại, nửa sau Nội) cho quẻ chủ, hào động, quẻ biến, ngũ hành dãy theo số nút; kèm luận giải đầy đủ và bảng đối chiếu 15 phép (chia 64/128/384, cộng dồn, Leibniz, Hà Lạc, linh số 80/81…).
 - **Bàn Lục Hào** cho 64 quẻ: nạp giáp, lục thân, lục thú, thế/ứng, tuần không, vượng suy theo tháng lệnh, phục thần.
-- **Sơ đồ quẻ**: xem quẻ chủ cùng quẻ biến, đối ứng (đổi Nội/Ngoại), gương (đảo trong từng quái), tổng (lật sáu hào), và luận hào động theo 7 quy tắc Chu Hy kèm lời hào/thoán từ.
+- **Sơ đồ quẻ**: xem quẻ chủ cùng quẻ biến, đối ứng (đổi Nội/Ngoại), gương (đảo trong từng quái), tổng (đảo trên dưới), **Complement (đảo cả sáu hào), Hỗ, Anti** và **6 phép chu kỳ Evolution +32 → CycleNext +1** của `DM64`, kèm luận hào động theo 7 quy tắc Chu Hy với lời hào/thoán từ.
 - Lịch âm, can chi ngày/tháng/năm/giờ, tiết khí (múi giờ 7).
 - 384 hào từ, kèm đại ý, dự báo, lời khuyên, nguyên văn · Tượng viết, Hán-Việt · Dịch · Giảng (cột F–J của `DM384`), 43 chủ đề luận giải, 81 linh số, 60 hoa giáp.
 
@@ -80,7 +80,7 @@ Sheet 2027 cần các tab (giữ đúng tên cột như bản 2026):
 
 | Tab | Nội dung | Bắt buộc |
 | --- | --- | --- |
-| `DM64` | STT, tên quẻ, Nội/Ngoại (cột G/H), biến 1–6 (J–O), 6 phép đổi quẻ (Q–V), đối ứng (T) | có |
+| `DM64` | STT, tên quẻ, Nội/Ngoại (cột G/H), biến 1–6 (J–O), 6 phép đổi quẻ (Q–V), 6 phép chu kỳ (X–AC), đối ứng (T) | có |
 | `YNghia` | 64 dòng: HEX + các cột văn bản/chủ đề (như bản 2026) | có |
 | `DM384` | 384 hào: Hex (B), Line (C), ảnh, **đại ý/dự báo/lời khuyên (F–J)**, giới thiệu, linh số hào (L–U) | có |
 | `DM81` | 81 linh số: stt, cát hung, tên, thơ, ý nghĩa | có |

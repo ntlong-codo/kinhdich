@@ -167,7 +167,10 @@ const dm = (w26['DM64'] || []).slice(1).filter(r => n(r[0]) != null);
 const raw = dm.map(r => ({
   id: n(r[0]), name: s(r[2]), noi: n(r[6]), ngoai: n(r[7]),
   bianSheet: [9, 10, 11, 12, 13, 14].map(i => n(r[i])),
-  transformsSheet: { complement: n(r[16]), reverse: n(r[17]), mirror: n(r[18]), opposite: n(r[19]), nuclear: n(r[20]), anti: n(r[21]) },
+  transformsSheet: {
+    complement: n(r[16]), reverse: n(r[17]), mirror: n(r[18]), opposite: n(r[19]), nuclear: n(r[20]), anti: n(r[21]),
+    evolution: n(r[23]), regression: n(r[24]), resonance: n(r[25]), conflict: n(r[26]), balance: n(r[27]), cycleNext: n(r[28])
+  },
   bSheet: n(r[1]), dSheet: s(r[3]), AF: n(r[31])
 }));
 const byBinary = {};
@@ -232,13 +235,20 @@ const list = hexes.map(h => {
   const elMatch = (texts.ungHop || '').match(/Hành:\s*([^\n\r.]+)/i);
   const element = elMatch ? elMatch[1].trim() : TRIGRAMS[py.palaceCode].element;
 
+  const cycle = (offset) => ((h.id - 1 + offset) % 64) + 1;
   const transforms = {
     complement: idOfBinary(notBits(h.binary)),
     reverse: idOfBinary(revBits(h.binary)),
     mirror: idOfBinary(mirrorHalves(h.binary)),
     opposite: idOfBinary(swapHalves(h.binary)),
     nuclear: idOfBinary(nuclearBits(h.binary)),
-    anti: idOfBinary(notBits(revBits(h.binary)))
+    anti: idOfBinary(notBits(revBits(h.binary))),
+    evolution: cycle(32),
+    regression: cycle(16),
+    resonance: cycle(8),
+    conflict: cycle(4),
+    balance: cycle(2),
+    cycleNext: cycle(1)
   };
   const diff = Object.entries(transforms).filter(([k, val]) => row.transformsSheet[k] != null && row.transformsSheet[k] !== val);
   if (diff.length) problems.push(`Quẻ ${h.id} lệch transform: ${diff.map(([k, val]) => `${k} sheet=${row.transformsSheet[k]} tính=${val}`).join('; ')}`);

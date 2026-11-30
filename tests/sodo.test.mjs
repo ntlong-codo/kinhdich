@@ -26,11 +26,24 @@ test('sơ đồ: đối ứng, gương, tổng khớp transforms của 64 quẻ'
   for (const h of getStore().list) {
     const rels = Object.fromEntries(relationTargets(h, []).map((r) => [r.key, r]));
     assert.equal(rels.bian.target, null, `quẻ ${h.id} không có hào động`);
-    for (const key of ['opposite', 'mirror', 'reverse']) {
+    for (const key of ['opposite', 'mirror', 'reverse', 'complement', 'nuclear', 'anti']) {
       assert.ok(rels[key].target, `quẻ ${h.id} thiếu ${key}`);
       assert.equal(rels[key].target.id, h.transforms[key], `quẻ ${h.id} ${key}`);
       const expectedDiff = h.bits.reduce((n, bit, i) => n + (bit !== rels[key].target.bits[i] ? 1 : 0), 0);
       assert.equal(rels[key].diff, expectedDiff, `quẻ ${h.id} ${key} số hào khác`);
+    }
+  }
+});
+
+test('sơ đồ: chu kỳ +32/+16/+8/+4/+2/+1 khớp transforms và công thức', () => {
+  const offs = { evolution: 32, regression: 16, resonance: 8, conflict: 4, balance: 2, cycleNext: 1 };
+  for (const h of getStore().list) {
+    const rels = Object.fromEntries(relationTargets(h, []).map((r) => [r.key, r]));
+    for (const [key, off] of Object.entries(offs)) {
+      assert.ok(rels[key].target, `quẻ ${h.id} thiếu ${key}`);
+      assert.equal(rels[key].target.id, ((h.id - 1 + off) % 64) + 1, `quẻ ${h.id} ${key}`);
+      assert.equal(rels[key].target.id, h.transforms[key], `quẻ ${h.id} ${key} DM64`);
+      assert.equal(rels[key].self, false, `quẻ ${h.id} ${key} không thể tự trùng`);
     }
   }
 });
