@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f1115">
+  <meta name="theme-color" content="#f6f3ea">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('kd-theme')==='dark'?'dark':'light'}catch{}</script>
   <meta name="description" content="Kinh Dịch 2027 — luận quẻ theo chuỗi số, hai chuỗi, lục hào, ngũ hành, hào động.">
   <title>Kinh Dịch 2027 · Luận quẻ theo chuỗi</title>
   <link rel="stylesheet" href="assets/css/app.css">
@@ -30,6 +31,7 @@
     </div>
     <div class="header-actions">
       <span id="dataSource" class="badge" title="Nguồn dữ liệu">…</span>
+      <button id="themeBtn" class="btn ghost small theme-btn" type="button" title="Sáng / Tối" aria-label="Chuyển sang nền tối">☾</button>
       <button id="syncBtn" class="btn ghost small" type="button">Đồng bộ</button>
     </div>
   </header>

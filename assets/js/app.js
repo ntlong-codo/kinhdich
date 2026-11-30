@@ -686,6 +686,31 @@ function onSubmit(e) {
 
 /* ---------- Khởi động ---------- */
 
+const THEME_KEY = 'kd-theme';
+
+function applyTheme(theme) {
+  const dark = theme === 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = dark ? '#0e1014' : '#f6f3ea';
+  const btn = $('#themeBtn');
+  if (btn) {
+    btn.textContent = dark ? '☀' : '☾';
+    btn.setAttribute('aria-label', dark ? 'Chuyển sang nền sáng' : 'Chuyển sang nền tối');
+  }
+}
+
+function initTheme() {
+  let saved = '';
+  try { saved = localStorage.getItem(THEME_KEY) || ''; } catch { /* bộ nhớ bị chặn */ }
+  applyTheme(saved === 'dark' ? 'dark' : 'light');
+  $('#themeBtn')?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, next); } catch { /* bộ nhớ bị chặn */ }
+    applyTheme(next);
+  });
+}
+
 function setVersion() {
   const ver = $('#appVer');
   if (ver) {
@@ -712,6 +737,7 @@ function setSource() {
 }
 
 async function boot() {
+  initTheme();
   setVersion();
   try {
     await loadCore();

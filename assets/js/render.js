@@ -89,7 +89,7 @@ export function linhsoHTML(ls, compact = false) {
   return `<div class="note" style="margin-top:10px">
     <div><span class="pill gold">Linh số ${esc(ls.id)}</span> <span class="grade">${esc(ls.grade || '')}</span></div>
     <div style="margin-top:4px"><strong>${esc(ls.name || '')}</strong>${ls.poem ? ` — ${esc(ls.poem)}` : ''}</div>
-    ${compact ? '' : `<div class="small" style="margin-top:4px;color:#c9c4ba">${nl2br(ls.meaning || '')}</div>`}
+    ${compact ? '' : `<div class="small" style="margin-top:4px;color:var(--text-soft)">${nl2br(ls.meaning || '')}</div>`}
   </div>`;
 }
 
