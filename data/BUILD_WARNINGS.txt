@@ -1,0 +1,2 @@
+Quẻ 56 cột D sheet=110111 đúng=001101
+Quẻ 56 cột B sheet=55 đúng=13

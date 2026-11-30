@@ -1,0 +1,7 @@
+# Không đưa workbook gốc lên GitHub: tab Note/Ghi_Chu chứa dữ liệu cá nhân
+*.xlsx
+
+# Ảnh chụp thử giao diện và profile Chrome tạm
+.shots/
+node_modules/
+.DS_Store

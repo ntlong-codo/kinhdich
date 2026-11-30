@@ -1,0 +1,13 @@
+{
+  "name": "kinh-dich-2027",
+  "version": "2027.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kinh Dịch 2027 — luận quẻ theo chuỗi, lục hào, ngũ hành, hào động; GitHub Pages + Google Sheet qua Apps Script.",
+  "scripts": {
+    "start": "node tools/serve.mjs 5173",
+    "build:data": "node tools/build-data.mjs",
+    "export:sheet": "node tools/export-sheet.mjs",
+    "test": "node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs"
+  }
+}

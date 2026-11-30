@@ -1,0 +1,565 @@
+// Điều khiển ứng dụng: định tuyến, sự kiện, nạp dữ liệu.
+
+import {
+  loadCore, loadTexts, loadTopics, loadLinhso, loadLines,
+  getStore, hexById, searchHex,
+} from './data.js';
+import { calendarInfo } from './calendar.js';
+import { analyze, METHODS, groups, sequenceReading, digitSum } from './numerology.js';
+import { elementRelation } from './core.js';
+import { buildBoard } from './liuyao.js';
+import {
+  analysisHTML, boardHTML, bigHexSearchResults, hexDetailHTML, lineDetailHTML,
+  calendarPills, diagram, elementPill, esc,
+} from './render.js';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+const state = {
+  a: '', b: '', method: 'cong-day-8', dateStr: nowLocalInput(),
+  result: null, topicIndex: -1,
+  boardHexId: 1, boardMoving: [], boardTopicIndex: -1,
+  hexSearch: '', hexActive: null,
+  numInput: '', numDateStr: nowLocalInput(), numDone: false,
+  booted: false,
+};
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function nowLocalInput(d = new Date()) {
+  const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return x.toISOString().slice(0, 16);
+}
+
+function dateFromInput(str) {
+  const d = new Date(str);
+  return Number.isNaN(d.getTime()) ? new Date() : d;
+}
+
+function parseRoute() {
+  const raw = location.hash.replace(/^#\/?/, '');
+  const [path, query] = raw.split('?');
+  const parts = path.split('/').filter(Boolean);
+  return {
+    name: parts[0] || 'so-chuoi',
+    id: parts[1] ? Number(parts[1]) : null,
+    params: new URLSearchParams(query || ''),
+  };
+}
+
+function ensureTopics() {
+  if (getStore().topics.length) return Promise.resolve();
+  return loadTopics().catch(() => []);
+}
+function ensureTexts() {
+  if (getStore().texts) return Promise.resolve(getStore().texts);
+  return loadTexts();
+}
+function ensureLinhso() {
+  if (getStore().linhso.length) return Promise.resolve();
+  return loadLinhso().catch(() => []);
+}
+
+/* ---------- Khung màn hình ---------- */
+
+function banner() {
+  if (location.protocol === 'file:') {
+    return '<div class="banner">Bạn đang mở bằng <code>file://</code>. Trình duyệt sẽ chặn tải JSON — hãy chạy <code>npx serve</code> tại thư mục dự án hoặc đưa lên GitHub Pages.</div>';
+  }
+  return '';
+}
+
+function methodOptions(selected) {
+  return groups().map((g) => `<optgroup label="${esc(g.label)}">${METHODS.filter((m) => m.group === g.id)
+    .map((m) => `<option value="${m.key}"${m.key === selected ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}</optgroup>`).join('');
+}
+
+function renderSoChuoi() {
+  const m = METHODS.find((x) => x.key === state.method) || METHODS[0];
+  $('#view').innerHTML = `${banner()}
+    <form id="soChuoiForm" class="card" autocomplete="off">
+      <div class="card-title"><h2>Luận hai chuỗi</h2><span class="pill gold">2 chuỗi → quẻ</span></div>
+      <div class="grid two">
+        <div class="field"><label for="inA">Chuỗi 1 — Ngoại quái</label>
+          <input type="text" id="inA" inputmode="text" placeholder="Số điện thoại, dãy số, họ tên…" value="${esc(state.a)}"></div>
+        <div class="field"><label for="inB">Chuỗi 2 — Nội quái</label>
+          <input type="text" id="inB" inputmode="text" placeholder="Năm sinh, số nhà, mã số…" value="${esc(state.b)}"></div>
+      </div>
+      <div class="grid two">
+        <div class="field"><label for="methodSel">Phương pháp</label>
+          <select id="methodSel">${methodOptions(state.method)}</select>
+          <div class="method-note" id="methodNote">${esc(m.note)}</div>
+        </div>
+        <div class="field"><label for="dtSo">Thời điểm luận (can chi)</label>
+          <div class="row"><input type="datetime-local" id="dtSo" value="${esc(state.dateStr)}">
+          <button type="button" class="btn ghost small auto" id="nowBtn">Bây giờ</button></div>
+        </div>
+      </div>
+      <div class="chips" style="margin:4px 0 14px">
+        <button type="button" class="chip" data-example="so">Số + năm</button>
+        <button type="button" class="chip" data-example="ten">Hai họ tên</button>
+        <button type="button" class="chip" data-example="ngay">Ngày sinh + số</button>
+      </div>
+      <button class="btn block" type="submit">Luận quẻ</button>
+    </form>
+    <div id="analysisOut">${state.result ? analysisHTML(state.result, { topics: getStore().topics, topicIndex: state.topicIndex, methodLabel: state.result.method.label }) : introHTML()}</div>`;
+}
+
+function introHTML() {
+  return `<div class="card">
+    <h3>Cách luận</h3>
+    <p class="muted">Nhập hai chuỗi (hoặc một dãy số) — chuỗi 1 làm Ngoại quái, chuỗi 2 làm Nội quái. Ứng dụng tách hào động, lập quẻ biến, rồi mở bàn Lục Hào với ngũ hành, lục thân, lục thú, thế ứng, tuần không và vượng suy theo tháng lệnh.</p>
+    <div class="grid two">
+      <div class="kv"><span class="k">Ngoại quái</span><span class="v">từ chuỗi 1</span></div>
+      <div class="kv"><span class="k">Nội quái</span><span class="v">từ chuỗi 2</span></div>
+      <div class="kv"><span class="k">Hào động</span><span class="v">tổng giá trị ÷ 6</span></div>
+      <div class="kv"><span class="k">Quẻ biến</span><span class="v">lật hào động</span></div>
+    </div>
+    <div class="note">Mọi phép chia lấy dư: dư 0 quy về 8 (quái) hoặc 6 (hào). Giờ chi dùng cho Mai Hoa lấy theo thời điểm đã chọn.</div>
+  </div>`;
+}
+
+/* ---------- Lục Hào ---------- */
+
+function boardFormHTML() {
+  const opts = getStore().list.map((h) => `<option value="${h.id}"${h.id === state.boardHexId ? ' selected' : ''}>${h.id}. ${esc(h.name.replace(/^\s*\d+\.\s*Quẻ\s*/, ''))}</option>`).join('');
+  return `<form id="boardForm" class="card" autocomplete="off">
+    <div class="card-title"><h2>Bàn Lục Hào</h2><span class="pill gold">Nạp giáp · Thế ứng</span></div>
+    <div class="field"><label for="boardHexSel">Chọn quẻ</label><select id="boardHexSel">${opts}</select></div>
+    <div class="grid two">
+      <div class="field"><label>Hào động</label>
+        <div class="chips">${[1, 2, 3, 4, 5, 6].map((n) => `<label class="chip" style="cursor:pointer"><input type="checkbox" class="mv" value="${n}"${state.boardMoving.includes(n) ? ' checked' : ''}> Hào ${n}</label>`).join('')}</div>
+      </div>
+      <div class="field"><label for="boardDate">Thời điểm</label>
+        <div class="row"><input type="datetime-local" id="boardDate" value="${esc(state.dateStr)}">
+        <button class="btn ghost small auto" type="button" id="boardNow">Bây giờ</button></div>
+      </div>
+    </div>
+    <button class="btn block" type="submit">Lập bàn</button>
+  </form>
+  <div id="boardOut"><div class="loading">Đang lập bàn…</div></div>`;
+}
+
+function updateBoard() {
+  const sel = $('#boardHexSel');
+  if (!sel) return;
+  state.boardHexId = Number(sel.value) || 1;
+  state.dateStr = $('#boardDate').value || state.dateStr;
+  state.boardMoving = $$('.mv:checked').map((x) => Number(x.value)).sort((a, b) => a - b);
+  try {
+    const cal = calendarInfo(dateFromInput(state.dateStr));
+    const board = buildBoard(hexById(state.boardHexId), state.boardMoving, cal);
+    $('#boardOut').innerHTML = boardHTML(board, getStore().topics, state.boardTopicIndex);
+  } catch (err) {
+    $('#boardOut').innerHTML = `<div class="banner">Không lập được bàn: ${esc(err.message)}</div>`;
+  }
+}
+
+/* ---------- 64 quẻ ---------- */
+
+function hexScreenHTML(activeId) {
+  return `${banner()}
+    <div class="card">
+      <div class="card-title"><h2>64 quẻ</h2><span class="pill">Chọn để xem</span></div>
+      <input type="search" id="hexSearch" placeholder="Tìm theo tên, số quẻ, hành, nhị phân…" value="${esc(state.hexSearch)}">
+    </div>
+    <div id="hexGrid">${bigHexSearchResults(searchHex(state.hexSearch))}</div>
+    <div id="hexDetail">${activeId ? '<div class="loading">Đang nạp luận giải…</div>' : '<div class="card"><p class="muted">Chọn một quẻ để xem đại ý, sáu hào và các quẻ biến đổi.</p></div>'}</div>`;
+}
+
+async function showHexDetail(id) {
+  state.hexActive = id;
+  const box = $('#hexDetail');
+  if (!box) return;
+  box.innerHTML = '<div class="loading">Đang nạp luận giải…</div>';
+  try {
+    const [texts, lines] = await Promise.all([ensureTexts(), loadLines(id)]);
+    if (state.hexActive !== id || !$('#hexDetail')) return;
+    box.innerHTML = hexDetailHTML(hexById(id), texts[String(id)], lines, null);
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    box.innerHTML = `<div class="banner">Không tải được dữ liệu quẻ: ${esc(err.message)}</div>`;
+  }
+}
+
+/* ---------- Dãy số ---------- */
+
+function numberScreenHTML() {
+  return `${banner()}
+    <form id="numForm" class="card" autocomplete="off">
+      <div class="card-title"><h2>Dãy số</h2><span class="pill gold">Một chuỗi · nhiều phép</span></div>
+      <div class="field"><label for="numInput">Dãy số hoặc chuỗi</label>
+        <input type="text" id="numInput" inputmode="numeric" placeholder="Số điện thoại, số xe, mã số…" value="${esc(state.numInput)}"></div>
+      <div class="field"><label for="numDate">Thời điểm</label>
+        <input type="datetime-local" id="numDate" value="${esc(state.numDateStr)}"></div>
+      <button class="btn block" type="submit">Phân tích dãy</button>
+      <div class="method-note">Các phép một chuỗi: tách đôi (luận sim), chia 64, cộng dồn, chia 128/384, Leibniz, Hà Lạc, linh số 80/81.</div>
+    </form>
+    <div id="numOut"><div class="card"><p class="muted">Nhập một dãy số để xem mọi phép quy quẻ và linh số.</p></div></div>`;
+}
+
+const NUT = {
+  1: { name: 'Khảm', element: 'Thủy' }, 2: { name: 'Khôn', element: 'Thổ' },
+  3: { name: 'Chấn', element: 'Mộc' }, 4: { name: 'Tốn', element: 'Mộc' },
+  5: { name: 'Trung cung', element: 'Thổ' }, 6: { name: 'Càn', element: 'Kim' },
+  7: { name: 'Đoài', element: 'Kim' }, 8: { name: 'Cấn', element: 'Thổ' },
+  9: { name: 'Ly', element: 'Hỏa' },
+};
+
+function nutOf(str) {
+  const sum = digitSum(str);
+  if (!sum) return null;
+  let root = Number(sum);
+  while (root > 9) root = String(root).split('').reduce((a, d) => a + Number(d), 0);
+  return { sum: Number(sum), root, ...NUT[root] };
+}
+
+function verdictOf(rel) {
+  if (rel.key === 'ty') return 'Tỷ hòa — cân bằng';
+  if (rel.key === 'sinh') return 'Tương sinh — thuận';
+  if (rel.key === 'duoc-sinh') return 'Được sinh — thuận';
+  return 'Tương khắc — cần thận trọng';
+}
+
+function readingHeroHTML(res) {
+  const { hex, moving } = res.main;
+  const bian = moving && moving.bian;
+  const rel = bian ? elementRelation(hex.palace.element, bian.palace.element) : null;
+  const nut = nutOf(res.input.a);
+  return `<div class="card">
+    <div class="card-title"><h3>Luận một dãy</h3><span class="pill gold">Tách đôi ÷ 8</span></div>
+    <div class="hex-main">
+      <div>${diagram(hex, moving ? [moving.line] : [])}</div>
+      <div class="hex-info">
+        <div class="muted small">Quẻ ${hex.id} · nhị phân ${esc(hex.binary)}</div>
+        <h3>${esc(shortNameOf(hex))}</h3>
+        <div class="muted small" style="margin-bottom:6px">${esc(hex.name)}</div>
+        <div>${elementPill(hex.element)} <span class="pill gold">${esc(hex.palace.name)} · ${esc(hex.palace.type)}</span>${moving ? ` <span class="pill red">Động hào ${moving.line}</span>` : ''}</div>
+        <div class="meta-list">
+          <div><span class="k">Biến quẻ:</span>${bian ? esc(bian.name) : '—'}</div>
+          <div><span class="k">Ngũ hành dãy:</span>${nut ? `nút ${nut.root} · ${esc(nut.name)} · ${esc(nut.element)}` : '—'}</div>
+        </div>
+      </div>
+    </div>
+    ${rel ? `<div class="note"><div class="verdict">${verdictOf(rel)}</div><div>Quẻ chủ → biến: ${esc(rel.label)}.</div></div>` : ''}
+    <div class="row" style="margin-top:6px">
+      <a class="btn" href="#/ban-que/${hex.id}${moving ? `?lines=${moving.line}` : ''}">Bàn Lục Hào</a>
+      <a class="btn ghost" href="#/que/${hex.id}">Xem 64 quẻ</a>
+    </div>
+  </div>`;
+}
+
+async function runNumbers() {
+  const s = $('#numInput').value.trim();
+  if (!s) { toast('Nhập một dãy số.'); return; }
+  state.numInput = s;
+  state.numDateStr = $('#numDate').value || state.numDateStr;
+  state.numDone = true;
+  const cal = calendarInfo(dateFromInput(state.numDateStr));
+  const list = METHODS.filter((m) => m.kind === 'single').map((m) => {
+    try { return { m, r: analyze(m.key, s, '', cal) }; } catch (err) { return { m, error: err.message }; }
+  });
+  const rows = list.map(({ m, r, error }) => {
+    if (error) return `<tr><td>${esc(m.label)}</td><td colspan="4" class="muted">${esc(error)}</td></tr>`;
+    const side = r.sides[0];
+    if (!side) return '';
+    return `<tr>
+      <td style="text-align:left">${esc(m.label)}<span class="mini">${esc(m.key)}</span></td>
+      <td style="text-align:left">${side.hex ? `${esc(shortNameOf(side.hex))}<span class="mini">Quẻ ${side.hex.id}</span>` : '—'}</td>
+      <td>${side.moving ? side.moving.line : '—'}</td>
+      <td>${side.moving && side.moving.bian ? esc(shortNameOf(side.moving.bian)) : '—'}</td>
+      <td>${side.linhso ? `<span class="pill gold">${esc(side.linhso.id)}</span><span class="mini">${esc(side.linhso.grade || '')}</span>` : '—'}</td>
+    </tr>`;
+  }).join('');
+
+  const quick = sequenceReading(s, cal);
+  await ensureTopics();
+  const topics = getStore().topics;
+  const detail = analysisHTML(quick, { topics, topicIndex: -1, methodLabel: 'Tách đôi ÷ 8' });
+
+  $('#numOut').innerHTML = `${readingHeroHTML(quick)}
+    <details class="reading-details">
+      <summary>Luận giải đầy đủ — hào động, quẻ biến, chủ đề, hào từ</summary>
+      <div class="body analysis-embed">${detail}</div>
+    </details>
+    <div class="card">
+      <div class="card-title"><h3>Đối chiếu các phép</h3><span class="pill">${esc(s)}</span></div>
+      ${calendarPills(cal)}
+      <div class="scroll-x" style="margin-top:12px">
+        <table class="board num-table" style="min-width:0">
+          <thead><tr><th>Phương pháp</th><th>Quẻ</th><th>Động</th><th>Biến</th><th>Linh số</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <div class="note">Cùng một dãy, các phép khác nhau cho quẻ khác nhau — dùng để đối chiếu, không thay thế phép đã chọn trong So chuỗi.</div>
+    </div>`;
+}
+
+function shortNameOf(h) {
+  return (h.brief && h.brief.short) || h.name.replace(/^\s*\d+\.\s*Quẻ\s*/, '');
+}
+
+/* ---------- Phương pháp ---------- */
+
+function docHTML() {
+  return `<div class="card doc">
+    <h2>Phương pháp & quy ước</h2>
+    <p class="muted">Bản 2027 bổ sung ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy và quẻ biến — những phần còn thiếu ở bản 2025–2026.</p>
+    <h3>1. Hai chuỗi → một quẻ</h3>
+    <ul>
+      <li><strong>Ngoại quái</strong> lấy từ chuỗi 1; <strong>Nội quái</strong> lấy từ chuỗi 2.</li>
+      <li>Mỗi phép (cộng dãy, chia trực tiếp, Pythagore, độ dài, nét chữ, Mai Hoa) cho một cặp số dư 1–8 và hào động 1–6.</li>
+      <li>Quy ước quái: 1 Càn, 2 Đoài, 3 Ly, 4 Chấn, 5 Tốn, 6 Khảm, 7 Cấn, 8 Khôn.</li>
+    </ul>
+    <h3>2. Một chuỗi → nhiều quẻ</h3>
+    <ul>
+      <li><strong>Tách đôi dãy (luận sim):</strong> nửa đầu → Ngoại, nửa sau → Nội (cộng chữ số từng nửa chia 8); hào động = tổng cả dãy chia 6.</li>
+      <li><strong>Ngũ hành dãy:</strong> số nút (tổng chữ số rút gọn 1–9) chiếu Lạc Thư — 1 Khảm Thủy, 2 Khôn Thổ, 3 Chấn Mộc, 4 Tốn Mộc, 5 Trung cung Thổ, 6 Càn Kim, 7 Đoài Kim, 8 Cấn Thổ, 9 Ly Hỏa.</li>
+      <li><strong>Chia 64:</strong> giá trị dãy ÷ 64 (dư 0 → 64).</li>
+      <li><strong>Chia 128:</strong> dư ÷ 64 cho quẻ, tầng 1/2 cho nửa chu kỳ.</li>
+      <li><strong>Chia 384:</strong> dư ÷ 6 xác định quẻ và hào (64 quẻ × 6 hào).</li>
+      <li><strong>Leibniz:</strong> 6 bit thấp của giá trị, hào 1 là bit thấp nhất.</li>
+      <li><strong>Hà Lạc:</strong> tổng giá trị ÷ 64.</li>
+      <li><strong>Linh số 80/81:</strong> giá trị ÷ 80 hoặc ÷ 81, tra bảng linh số.</li>
+    </ul>
+    <h3>3. Lục Hào</h3>
+    <ul>
+      <li><strong>Nạp giáp:</strong> can chi từng hào theo bát quái (Càn Giáp/Nhâm, Khôn Ất/Quý, Chấn Canh, Tốn Tân, Khảm Mậu, Ly Kỷ, Cấn Bính, Đoài Đinh).</li>
+      <li><strong>Lục thân:</strong> so ngũ hành hào với ngũ hành cung — Huynh Đệ, Tử Tôn, Thê Tài, Quan Quỷ, Phụ Mẫu.</li>
+      <li><strong>Lục thú:</strong> khởi theo can ngày (Giáp/Ất Thanh Long … Nhâm/Quý Huyền Vũ), thuận 6 hào.</li>
+      <li><strong>Thế/Ứng:</strong> theo bát cung Kinh Phòng; Ứng cách Thế 3 hào.</li>
+      <li><strong>Tuần không:</strong> hai chi trống trong tuần can chi của ngày.</li>
+      <li><strong>Vượng suy:</strong> theo ngũ hành tháng lệnh — Vượng, Tướng, Hưu, Tù, Tử.</li>
+      <li><strong>Phục thần:</strong> lục thân thiếu trong quẻ, lấy từ quẻ thuần cùng cung.</li>
+    </ul>
+    <h3>4. Ngũ hành tương tác</h3>
+    <ul>
+      <li>Ngũ hành cung, hào, ngày, tháng được đối chiếu sinh – khắc – tỷ hòa, hợp – xung – hại – bán hợp.</li>
+      <li>Hào động biến sang hào mới; lục thân hào biến tính theo ngũ hành cung quẻ chủ.</li>
+    </ul>
+    <h3>5. Nguồn dữ liệu</h3>
+    <ul>
+      <li>Dữ liệu 64 quẻ, 384 hào, chủ đề luận giải, 81 linh số, 60 hoa giáp được trích từ hai workbook 2025–2026 (chỉ các tab Kinh Dịch).</li>
+      <li>Không xuất các cột ghi chú cá nhân. Lỗi nguồn đã biết: quẻ 56 (Hỏa Sơn Lữ) sai cột D/B trong sheet gốc — bản dựng giữ cảnh báo tại <code>data/BUILD_WARNINGS.txt</code>.</li>
+      <li>Khi cấu hình <code>API_URL</code>, ứng dụng ưu tiên dữ liệu từ Sheet 2027; nếu lỗi sẽ quay về JSON trong repo.</li>
+    </ul>
+    <h3>6. Lưu ý</h3>
+    <ul>
+      <li>Can chi tính theo múi giờ 7; tiết khí theo thuật toán Hồ Ngọc Đức.</li>
+      <li>Số nét chữ Latin là quy ước gần đúng để tạo số, không phải bút thuận Hán tự.</li>
+      <li>Kết quả mang tính tham khảo văn hóa, không thay thế quyết định thực tế.</li>
+    </ul>
+  </div>`;
+}
+
+/* ---------- Điều hướng ---------- */
+
+let renderToken = 0;
+async function renderApp() {
+  const token = ++renderToken;
+  const r = parseRoute();
+  if (r.name === 'ban-que') {
+    if (r.id) state.boardHexId = r.id;
+    const q = r.params.get('lines');
+    if (q) state.boardMoving = q.split(',').map(Number).filter((n) => n >= 1 && n <= 6);
+  }
+  if (r.name === 'que' && r.id) state.hexActive = r.id;
+  $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.route === r.name));
+  window.scrollTo({ top: 0 });
+
+  switch (r.name) {
+    case 'so-chuoi':
+      renderSoChuoi();
+      break;
+    case 'ban-que':
+      $('#view').innerHTML = boardFormHTML();
+      $('#view').insertAdjacentHTML('afterbegin', banner());
+      await ensureTopics();
+      if (token === renderToken) updateBoard();
+      break;
+    case 'que':
+      $('#view').innerHTML = hexScreenHTML(state.hexActive);
+      if (state.hexActive) await showHexDetail(state.hexActive);
+      break;
+    case 'day-so':
+      $('#view').innerHTML = numberScreenHTML();
+      if (state.numDone) runNumbers();
+      break;
+    case 'phuong-phap':
+      $('#view').innerHTML = `${banner()}${docHTML()}`;
+      break;
+    default:
+      location.hash = '#/so-chuoi';
+  }
+}
+
+/* ---------- Sự kiện ---------- */
+
+function fillExample(kind) {
+  const a = $('#inA'), b = $('#inB');
+  if (!a || !b) return;
+  if (kind === 'so') { a.value = '1234567890'; b.value = '2027'; }
+  if (kind === 'ten') { a.value = 'Nguyễn Văn An'; b.value = 'Trần Thị Bình'; }
+  if (kind === 'ngay') { a.value = '1990'; b.value = '15081990'; }
+  toast('Đã điền ví dụ — bấm Luận quẻ.');
+}
+
+async function runAnalysis(e) {
+  e.preventDefault();
+  const a = $('#inA').value.trim();
+  const b = $('#inB').value.trim();
+  if (!a && !b) { toast('Nhập ít nhất một chuỗi.'); return; }
+  state.a = a;
+  state.b = b;
+  state.dateStr = $('#dtSo').value || state.dateStr;
+  const btn = $('#soChuoiForm button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = 'Đang luận…';
+  try {
+    await Promise.all([ensureTopics(), ensureLinhso()]);
+    const cal = calendarInfo(dateFromInput(state.dateStr));
+    state.result = analyze(state.method, a, b, cal);
+    state.topicIndex = -1;
+    $('#analysisOut').innerHTML = analysisHTML(state.result, {
+      topics: getStore().topics, topicIndex: -1, methodLabel: state.result.method.label,
+    });
+    $('#analysisOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    toast(err.message || 'Không luận được.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Luận quẻ';
+  }
+}
+
+async function showLine(btn) {
+  const box = $('#lineBox');
+  const hexId = Number(box.dataset.hex);
+  const n = Number(btn.dataset.line);
+  try {
+    const data = await loadLines(hexId);
+    const out = $('#lineOut');
+    if (!out) return;
+    out.innerHTML = lineDetailHTML(hexById(hexId), n, data[String(n)]);
+    $$('#lineBox .chip').forEach((c) => c.classList.toggle('active', Number(c.dataset.line) === n));
+  } catch (err) {
+    toast(`Không tải được hào: ${err.message}`);
+  }
+}
+
+function onChange(e) {
+  const t = e.target;
+  if (t.id === 'methodSel') {
+    state.method = t.value;
+    const m = METHODS.find((x) => x.key === state.method);
+    $('#methodNote').textContent = m ? m.note : '';
+  } else if (t.id === 'topicSel') {
+    state.topicIndex = Number(t.value);
+    const topic = getStore().topics[state.topicIndex];
+    const hexId = Number(t.dataset.hex);
+    const out = $('#topicOut');
+    const text = topic && (topic.texts[String(hexId)] || topic.texts[hexId]);
+    out.innerHTML = text ? esc(text) : '<span class="muted">Chủ đề này chưa có luận giải cho quẻ này.</span>';
+  } else if (t.id === 'boardTopicSel') {
+    state.boardTopicIndex = Number(t.value);
+    updateBoard();
+  } else if (t.id === 'boardHexSel' || t.id === 'boardDate' || t.classList.contains('mv')) {
+    if (t.id === 'boardDate') state.dateStr = t.value;
+    updateBoard();
+  }
+}
+
+function onClick(e) {
+  const btn = e.target.closest('button');
+  if (btn && btn.id === 'syncBtn') {
+    const cfg = window.KD_CONFIG || {};
+    if (cfg.API_URL) location.reload();
+    else toast('Chưa cấu hình API_URL trong assets/js/config.js.');
+    return;
+  }
+  if (btn && btn.id === 'nowBtn') {
+    state.dateStr = nowLocalInput();
+    $('#dtSo').value = state.dateStr;
+    return;
+  }
+  if (btn && btn.id === 'boardNow') {
+    state.dateStr = nowLocalInput();
+    $('#boardDate').value = state.dateStr;
+    updateBoard();
+    return;
+  }
+  const chip = e.target.closest('[data-example]');
+  if (chip) { fillExample(chip.dataset.example); return; }
+  const act = e.target.closest('[data-action]');
+  if (!act) return;
+  if (act.dataset.action === 'line') { showLine(act); }
+  if (act.dataset.action === 'pick-hex') {
+    const id = Number(act.dataset.hex);
+    if (location.hash.startsWith('#/que')) showHexDetail(id);
+    else location.hash = `#/que/${id}`;
+  }
+}
+
+function onInput(e) {
+  if (e.target.id === 'hexSearch') {
+    state.hexSearch = e.target.value;
+    $('#hexGrid').innerHTML = bigHexSearchResults(searchHex(state.hexSearch));
+  }
+}
+
+function onSubmit(e) {
+  if (e.target.id === 'soChuoiForm') runAnalysis(e);
+  if (e.target.id === 'boardForm') { e.preventDefault(); updateBoard(); }
+  if (e.target.id === 'numForm') { e.preventDefault(); runNumbers(); }
+}
+
+/* ---------- Khởi động ---------- */
+
+function renderHeader() {
+  try {
+    const now = new Date();
+    const cal = calendarInfo(now);
+    $('#lunarToday').textContent = `Âm ${cal.lunar.day}/${cal.lunar.month}${cal.lunar.leap ? ' nhuận' : ''} · ${cal.year.canChi} · ${cal.term.name}`;
+  } catch {
+    $('#lunarToday').textContent = '';
+  }
+}
+
+function setSource() {
+  const s = getStore();
+  const el = $('#dataSource');
+  el.textContent = s.source === 'JSON tĩnh (repo)' ? 'JSON' : (s.api ? 'Sheet 2027' : s.source);
+  el.title = `${s.source}${s.version ? ` · bản ${s.version}` : ''}`;
+}
+
+async function boot() {
+  try {
+    await loadCore();
+    setSource();
+    renderHeader();
+    ensureLinhso();
+    if (!location.hash) history.replaceState(null, '', '#/so-chuoi');
+    state.booted = true;
+    await renderApp();
+  } catch (err) {
+    $('#view').innerHTML = `<div class="banner">Không tải được dữ liệu: ${esc(err.message)}<br>Nếu mở bằng file://, hãy chạy <code>npx serve</code> tại thư mục dự án.</div>`;
+  }
+}
+
+window.addEventListener('hashchange', renderApp);
+document.addEventListener('change', onChange);
+document.addEventListener('click', onClick);
+document.addEventListener('input', onInput);
+document.addEventListener('submit', onSubmit);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && $('#soChuoiForm')) $('#soChuoiForm').requestSubmit();
+});
+boot();

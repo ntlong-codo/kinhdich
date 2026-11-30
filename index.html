@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <meta name="description" content="Kinh Dịch 2027 — luận quẻ theo chuỗi số, hai chuỗi, lục hào, ngũ hành, hào động.">
+  <title>Kinh Dịch 2027 · Luận quẻ theo chuỗi</title>
+  <link rel="stylesheet" href="assets/css/app.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f1115' stroke='%23d4a24c' stroke-width='3'/%3E%3Cpath d='M32 4a28 28 0 0 1 0 56 14 14 0 0 0 0-28 14 14 0 0 1 0-28z' fill='%23d4a24c'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">☯</span>
+      <div>
+        <h1>Kinh Dịch 2027</h1>
+        <p id="lunarToday" class="muted">Đang nạp lịch…</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span id="dataSource" class="badge" title="Nguồn dữ liệu">…</span>
+      <button id="syncBtn" class="btn ghost small" type="button">Đồng bộ</button>
+    </div>
+  </header>
+
+  <main id="view" class="view" aria-live="polite">
+    <div class="loading">Đang nạp dữ liệu Kinh Dịch…</div>
+  </main>
+
+  <nav class="tabbar" aria-label="Điều hướng">
+    <a href="#/so-chuoi" data-route="so-chuoi"><span class="ico">⌨</span>So chuỗi</a>
+    <a href="#/ban-que" data-route="ban-que"><span class="ico">☰</span>Lục Hào</a>
+    <a href="#/que" data-route="que"><span class="ico">☷</span>64 quẻ</a>
+    <a href="#/day-so" data-route="day-so"><span class="ico">№</span>Dãy số</a>
+    <a href="#/phuong-phap" data-route="phuong-phap"><span class="ico">?</span>Phương pháp</a>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/js/config.js"></script>
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

@@ -1,1 +1,162 @@
-# kinhdich
+# Kinh Dịch 2027
+
+Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
+
+- Nhập **hai chuỗi** (số điện thoại, năm sinh, họ tên…) → một quẻ, có hào động và quẻ biến.
+- Nhập **một dãy** → thẻ "Luận một dãy" kiểu sim: tách đôi dãy (nửa đầu Ngoại, nửa sau Nội) cho quẻ chủ, hào động, quẻ biến, ngũ hành dãy theo số nút; kèm luận giải đầy đủ và bảng đối chiếu 15 phép (chia 64/128/384, cộng dồn, Leibniz, Hà Lạc, linh số 80/81…).
+- **Bàn Lục Hào** cho 64 quẻ: nạp giáp, lục thân, lục thú, thế/ứng, tuần không, vượng suy theo tháng lệnh, phục thần.
+- Lịch âm, can chi ngày/tháng/năm/giờ, tiết khí (múi giờ 7).
+- 384 hào từ, 43 chủ đề luận giải, 81 linh số, 60 hoa giáp.
+
+Không cần build, không thư viện ngoài. Chạy được cả trên GitHub Pages, máy local, và nối trực tiếp Sheet 2027 qua Apps Script.
+
+## Chạy thử tại máy
+
+```bash
+node tools/serve.mjs 5173
+# mở http://localhost:5173
+```
+
+Không mở bằng `file://` — trình duyệt sẽ chặn tải JSON. Hoặc dùng `npx serve`.
+
+## Cấu trúc
+
+```
+index.html
+assets/css/app.css
+assets/js/
+  core.js        hằng số Kinh Dịch, bát cung, nạp giáp, lục thân, ngũ hành
+  calendar.js    lịch âm, can chi, tiết khí, tuần không
+  data.js        kho dữ liệu + nạp từ API/JSON
+  liuyao.js      bàn Lục Hào (hào động, phục thần, quẻ biến)
+  numerology.js  15 phép số học, 2 chuỗi → quẻ
+  compare.js     quan hệ giữa hai quẻ, biến đổi quẻ
+  render.js      dựng HTML
+  app.js         định tuyến, sự kiện
+apps-script/
+  Code.gs        Web App API đọc Sheet 2027 (chỉ tab Kinh Dịch)
+  Mermaid.gs     sinh mã Mermaid cho tab Ma_Tran
+data/            64 quẻ, văn bản, chủ đề, 384 hào, linh số, hoa giáp
+tests/           node:test (engine + hợp đồng dữ liệu)
+tools/           serve.mjs, build-data.mjs, export-sheet.mjs, ui-shot.mjs
+```
+
+## Dữ liệu
+
+`data/` đã có sẵn bản dựng từ `2026.xlsx` + `2025.xlsx`. Khi workbook thay đổi, dựng lại:
+
+```bash
+node tools/build-data.mjs ../2026.xlsx ../2025.xlsx
+```
+
+Chỉ đọc các tab Kinh Dịch (`DM64`, `YNghia`, `DM384`, `DM81`, `60-LTHG`, `KMQUE`). **Không** đọc `Note`/`Ghi_Chu`. Workbook gốc không được đưa lên GitHub (`.gitignore` đã chặn `*.xlsx`).
+
+Đóng gói workbook sạch để import vào Sheet 2027 (8 tab: dữ liệu + `Ma_Tran` + hướng dẫn):
+
+```bash
+node tools/export-sheet.mjs ../2026.xlsx ../2025.xlsx ../KinhDich-2027-Data.xlsx
+```
+
+Lỗi nguồn đã biết: **quẻ 56 (Hỏa Sơn Lữ)** sai cột D/B trong sheet gốc — xem `data/BUILD_WARNINGS.txt`.
+
+## Đưa lên GitHub Pages
+
+1. Tạo repo mới và đẩy toàn bộ thư mục này lên (không gồm `*.xlsx`, `.shots/`).
+2. Repo → **Settings → Pages** → Source: *Deploy from a branch* → branch `main`, thư mục `/ (root)`.
+3. Mở `https://<tài-khoản>.github.io/<repo>/`.
+
+Trang web dùng hash route nên không cần cấu hình rewrite.
+
+## Nối Sheet 2027 bằng Apps Script
+
+### 1. Chuẩn bị Sheet
+
+Sheet 2027 cần các tab (giữ đúng tên cột như bản 2026):
+
+| Tab | Nội dung | Bắt buộc |
+| --- | --- | --- |
+| `DM64` | STT, tên quẻ, Nội/Ngoại (cột G/H), biến 1–6 (J–O), 6 phép đổi quẻ (Q–V), đối ứng (T) | có |
+| `YNghia` | 64 dòng: HEX + các cột văn bản/chủ đề (như bản 2026) | có |
+| `DM384` | 384 hào: Hex (B), Line (C), ảnh, giới thiệu, nguyên văn, dịch nghĩa… | có |
+| `DM81` | 81 linh số: stt, cát hung, tên, thơ, ý nghĩa | có |
+| `60-LTHG` | 60 hoa giáp | không (site dùng JSON tĩnh) |
+| `KMQUE` | cảm nhận Khổng Minh cho hào | không |
+
+Riêng cột **T** của `DM64` là quẻ đối ứng dùng cho ma trận Mermaid.
+
+### 2. Tạo Apps Script
+
+Trong Sheet: **Extensions → Apps Script**, thêm 2 file:
+
+- `Code.gs` ← dán nội dung `apps-script/Code.gs`
+- `Mermaid.gs` ← dán nội dung `apps-script/Mermaid.gs`
+
+Chạy hàm `selfTest()` một lần để kiểm tra: log phải báo `OK: 64 quẻ, … chủ đề, 81 linh số, 6 hào quẻ 37.`
+
+### 3. Deploy Web App
+
+**Deploy → New deployment → Web app**
+
+- Execute as: **Me**
+- Who has access: **Anyone**
+- Copy URL dạng `https://script.google.com/macros/s/…/exec`.
+
+Kiểm tra: mở `<URL>?action=ping` phải trả `{"ok":true,...}`; `<URL>?action=all` trả 64 quẻ + văn bản + chủ đề.
+
+### 4. Trỏ website vào API
+
+Sửa `assets/js/config.js`:
+
+```js
+window.KD_CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/…/exec',
+  API_TOKEN: '',
+};
+```
+
+Khi có `API_URL`, site ưu tiên dữ liệu Sheet cho 64 quẻ, văn bản, chủ đề, linh số và **hào** (`action=lines&hex=…`); mất mạng/lỗi API thì tự quay về JSON trong repo. Huy hiệu nguồn ở header hiện `Sheet 2027` hoặc `JSON`.
+
+Sau mỗi lần sửa code `.gs`, phải **Deploy → Manage deployments → Edit → New version** thì URL mới cập nhật.
+
+### Token (tùy chọn)
+
+API chỉ trả văn bản Kinh Dịch công khai, không có dữ liệu khách hàng. Nếu muốn chặn người lạ quét:
+
+1. Apps Script → **Project Settings → Script properties** → thêm `API_TOKEN = <chuỗi ngẫu nhiên>`.
+2. Đặt cùng giá trị vào `API_TOKEN` trong `config.js`.
+
+Lưu ý: `config.js` nằm trên GitHub Pages công khai, nên token chỉ có tác dụng hạn chế tình cờ, không phải bí mật thật. Đừng đặt bất kỳ khóa nào khác (API ngân hàng, mật khẩu…) trong repo.
+
+## Ma trận Mermaid (tab `Ma_Tran`)
+
+1. `B1` = STT quẻ chính **1–64**.
+2. Tích `G1` = TRUE.
+3. Mã Mermaid ghi vào `I1`, trạng thái ở `H1`, `G1` tự bỏ tích.
+4. Dán `I1` vào [mermaid.live](https://mermaid.live) (flowchart, dark mode).
+
+Bản 2027 sửa hai lỗi của bản 2026:
+
+- **Chỉ số `linkStyle` được tính tự động** theo từng cạnh, không còn danh sách số cứng dễ lệch khi thêm/bớt cạnh.
+- **STT hợp lệ 1–64** (bản cũ chặn nhầm quẻ 64 và nhận 0).
+
+Màu: tím = cạnh hào Nội (x), vàng = hào Ngoại (y), xanh lá = cặp đối ứng, đỏ/xanh dương = từ quẻ chính (lẻ/chẵn), cam/cyan = về quẻ đối ứng (lẻ/chẵn).
+
+## Kiểm thử
+
+```bash
+npm test
+# hoặc
+node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs
+```
+
+- `engine.test.mjs`: 64 quẻ/bát cung, nạp giáp, lục thân, ngũ hành, lịch âm (Tết 2024/2025), can chi, tuần không, bàn Lục Hào, 15 phép số học, quan hệ quẻ.
+- `data.test.mjs`: hợp đồng dữ liệu (64 quẻ, 64 văn bản, 43 chủ đề, 384 hào, 81 linh số, 60 hoa giáp).
+- `mermaid.test.mjs`: ma trận Mermaid sinh đúng 37 cạnh, 33 cạnh tô màu, chỉ số `linkStyle` khớp nhóm màu.
+
+## Quyền riêng tư
+
+- API và dữ liệu repo **chỉ chứa văn bản Kinh Dịch**; không xuất cột ghi chú, số điện thoại, CCCD hay thông tin khách hàng.
+- Không thêm tab `Note`/`Ghi_Chu` vào `API_CFG.SHEETS`.
+- Không commit `*.xlsx`, ảnh chụp `.shots/`.
+
+Kết quả luận quẻ mang tính tham khảo văn hóa, không thay thế quyết định thực tế.

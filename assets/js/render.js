@@ -1,0 +1,369 @@
+// Kết xuất HTML cho các màn hình.
+
+import { TRIGRAMS, fullName, shortName, PHASE_CLASS } from './core.js';
+import { compareResult } from './compare.js';
+import { DUNG_THAN } from './liuyao.js';
+import { hexById } from './data.js';
+
+export function esc(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+export function nl2br(v) { return esc(v).replace(/\n/g, '<br>'); }
+
+export function diagram(hex, moving = [], small = false) {
+  const bits = Array.isArray(hex) ? hex : hex.bits;
+  const rows = [];
+  for (let i = 5; i >= 0; i--) {
+    const isMoving = moving.includes(i + 1);
+    rows.push(
+      `<div class="hline${isMoving ? ' moving' : ''}" title="Hào ${i + 1}${isMoving ? ' động' : ''}">` +
+      `<span class="bar${bits[i] ? '' : ' yin'}"></span>` +
+      (isMoving ? '<span class="dot"></span>' : '') +
+      '</div>',
+    );
+  }
+  return `<div class="hex-figure${small ? ' small' : ''}">${rows.join('')}</div>`;
+}
+
+export function elementPill(el) {
+  const map = { Kim: 'blue', Mộc: 'green', Thủy: 'cyan', Hỏa: 'red', Thổ: 'gold' };
+  return `<span class="pill ${map[el] || ''}">${esc(el)}</span>`;
+}
+
+function trigramText(hex) {
+  const n = TRIGRAMS[hex.noi], g = TRIGRAMS[hex.ngoai];
+  return `Nội ${n.name} ${n.symbol} (${n.image}) · Ngoại ${g.name} ${g.symbol} (${g.image})`;
+}
+
+export function calendarPills(cal) {
+  if (!cal) return '';
+  return `<div class="cal-strip">
+    <span class="pill gold">${esc(cal.lunar.day)}/${esc(cal.lunar.month)}${cal.lunar.leap ? ' nhuận' : ''} âm lịch</span>
+    <span class="pill">${esc(cal.year.canChi)}</span>
+    <span class="pill">${esc(cal.month.canChi)}</span>
+    <span class="pill">${esc(cal.day.canChi)}</span>
+    <span class="pill">${esc(cal.hour.canChi)}</span>
+    <span class="pill">${esc(cal.term.name)}</span>
+    <span class="pill red">Tuần không: ${esc(cal.xunKong.label)}</span>
+  </div>`;
+}
+
+function sideCard(side) {
+  if (!side.hex) {
+    return `<div class="card tight">
+      <div class="card-title"><h4 style="margin:0">${esc(side.label)}</h4><span class="pill">${esc(side.valueLabel || '')}</span></div>
+      <p class="muted small" style="margin:0 0 8px;overflow-wrap:anywhere">${esc(side.input)}</p>
+      ${side.self ? `<div class="hex-card">
+        ${diagram(side.self.hex, side.self.moving ? [side.self.moving.line] : [], true)}
+        <div class="hex-info">
+          <div class="n muted small">Quẻ riêng · ${side.self.hex.id}</div>
+          <h3>${esc(shortName(side.self.hex))}</h3>
+          <div class="sub">${elementPill(side.self.hex.palace.element)} ${esc(side.self.hex.palace.name)}${side.self.moving ? ` · động ${side.self.moving.line}` : ''}</div>
+        </div></div>` : ''}
+      ${side.letters ? `<details style="margin-top:8px"><summary>Bảng chữ cái</summary><div class="body small">${side.letters.map((x) => `${esc(x.ch)}=${x.value}`).join(' · ')}</div></details>` : ''}
+    </div>`;
+  }
+  const mv = side.moving;
+  return `<div class="card tight">
+    <div class="card-title"><h4 style="margin:0">${esc(side.label)}</h4><span class="pill">${esc(side.valueLabel || '')}</span></div>
+    <div class="hex-card">
+      ${diagram(side.hex, mv ? [mv.line] : [], true)}
+      <div class="hex-info">
+        <div class="n muted small">${side.hex.id} · ${esc(side.hex.binary)}</div>
+        <h3>${esc(shortName(side.hex))}</h3>
+        <div class="sub">${elementPill(side.hex.palace.element)} ${esc(side.hex.palace.name)} · ${esc(side.hex.palace.type)}</div>
+        ${mv ? `<div class="sub">Động hào ${mv.line}${mv.bian ? ` → ${esc(shortName(mv.bian))}` : ''}</div>` : ''}
+        ${side.self ? `<div class="sub" style="margin-top:6px">Quẻ riêng: ${esc(shortName(side.self.hex))}${side.self.moving ? ` · động ${side.self.moving.line}` : ''}</div>` : ''}
+      </div>
+    </div>
+    ${side.linhso ? linhsoHTML(side.linhso, true) : ''}
+  </div>`;
+}
+
+export function linhsoHTML(ls, compact = false) {
+  if (!ls) return '';
+  return `<div class="note" style="margin-top:10px">
+    <div><span class="pill gold">Linh số ${esc(ls.id)}</span> <span class="grade">${esc(ls.grade || '')}</span></div>
+    <div style="margin-top:4px"><strong>${esc(ls.name || '')}</strong>${ls.poem ? ` — ${esc(ls.poem)}` : ''}</div>
+    ${compact ? '' : `<div class="small" style="margin-top:4px;color:#c9c4ba">${nl2br(ls.meaning || '')}</div>`}
+  </div>`;
+}
+
+export function analysisHTML(result, opts = {}) {
+  const { topics = [], topicIndex = -1, methodLabel = '' } = opts;
+  const cmp = compareResult(result);
+  const main = result.main;
+
+  let html = `<div class="card">
+    <div class="card-title"><h2>${main ? 'Quẻ chung' : 'Kết quả'}</h2><span class="pill gold">${esc(methodLabel || result.method.label)}</span></div>
+    ${calendarPills(result.cal)}`;
+
+  if (main) {
+    const h = main.hex;
+    const mv = main.moving;
+    html += `<div class="hex-main" style="margin-top:12px">
+      <div>${diagram(h, mv ? [mv.line] : [])}</div>
+      <div class="hex-info">
+        <div class="muted small">Quẻ ${h.id} · nhị phân ${esc(h.binary)}</div>
+        <h3>${esc(shortName(h))}</h3>
+        <div class="muted small" style="margin-bottom:6px">${esc(fullName(h))}</div>
+        <div>${elementPill(h.element)} <span class="pill gold">${esc(h.palace.name)} · ${esc(h.palace.type)}</span> <span class="pill">Thế ${h.palace.shi} / Ứng ${h.palace.ying}</span></div>
+        <div class="meta-list">
+          <div><span class="k">Nội:</span>${esc(TRIGRAMS[h.noi].name)} ${TRIGRAMS[h.noi].symbol} · ${esc(TRIGRAMS[h.noi].element)}</div>
+          <div><span class="k">Ngoại:</span>${esc(TRIGRAMS[h.ngoai].name)} ${TRIGRAMS[h.ngoai].symbol} · ${esc(TRIGRAMS[h.ngoai].element)}</div>
+        </div>
+        <div class="formula" style="margin-top:8px">Ngoại ${main.formula.upper} · Nội ${main.formula.lower} · Động ${main.formula.line}${main.formula.hour ? ` · Giờ ${main.formula.hour}` : ''}${main.formula.total ? ` · Tổng ${esc(main.formula.total)}` : ''}</div>
+      </div>
+    </div>`;
+
+    html += `<div class="grid two" style="margin-top:14px">
+      <div class="card tight">
+        <h4>Hào động</h4>
+        ${mv ? `<p>Hào <strong>${mv.line}</strong> (${['', 'sơ', 'nhị', 'tam', 'tứ', 'ngũ', 'thượng'][mv.line]}) phát động.</p>
+          ${mv.bian ? `<div class="kv"><span class="k">Sang quẻ</span><span class="v">${esc(mv.bian.name)}</span></div>` : ''}`
+          : '<p class="muted">Quẻ tĩnh — không có hào động.</p>'}
+      </div>
+      <div class="card tight">
+        <h4>Biến quẻ</h4>
+        ${mv && mv.bian ? `<div class="hex-card">
+            ${diagram(mv.bian, [mv.line], true)}
+            <div class="hex-info"><h3>${esc(shortName(mv.bian))}</h3>
+            <div class="sub">${elementPill(mv.bian.palace.element)} ${esc(mv.bian.palace.name)} · ${esc(mv.bian.palace.type)}</div></div>
+          </div>` : '<p class="muted">—</p>'}
+      </div>
+    </div>`;
+
+    html += `<div class="note"><div class="verdict">${esc(cmp.verdict)}</div>
+      ${cmp.lines.map((l) => `<div>• ${esc(l)}</div>`).join('')}</div>`;
+
+    html += `<div class="row" style="margin-top:6px">
+      <a class="btn" href="#/ban-que/${h.id}${mv ? `?lines=${mv.line}` : ''}" data-action="open-board" data-hex="${h.id}" data-lines="${mv ? mv.line : ''}">Bàn Lục Hào</a>
+      <a class="btn ghost" href="#/que/${h.id}" data-action="open-hex" data-hex="${h.id}">Xem 64 quẻ</a>
+    </div>`;
+  } else {
+    html += `<div class="note">${cmp.lines.map((l) => `<div>• ${esc(l)}</div>`).join('')}</div>`;
+  }
+
+  html += '<div class="grid two" style="margin-top:14px">';
+  for (const s of result.sides) html += sideCard(s);
+  html += '</div>';
+
+  if (result.notes && result.notes.length) {
+    html += `<div class="method-note">${result.notes.map((n) => `• ${esc(n)}`).join('<br>')}</div>`;
+  }
+
+  html += `<div class="method-note">${esc(result.method.note)}</div>`;
+
+  if (main) {
+    html += `<div class="card" style="margin-top:14px">
+      <div class="card-title"><h3>Luận theo chủ đề</h3></div>
+      <select id="topicSel" data-hex="${main.hex.id}">
+        <option value="-1">— Chọn chủ đề —</option>
+        ${topics.map((t, i) => `<option value="${i}"${i === topicIndex ? ' selected' : ''}>${esc(t.label)}</option>`).join('')}
+      </select>
+      <div id="topicOut" class="topic-text">${topicIndex >= 0 && topics[topicIndex] ? esc(topicTextOf(topics[topicIndex], main.hex.id)) || '<span class="muted">Chủ đề này chưa có luận giải cho quẻ này.</span>' : ''}</div>
+    </div>
+    <div class="card" id="lineBox" data-hex="${main.hex.id}" data-line="${main.moving ? main.moving.line : ''}">
+      <div class="card-title"><h3>Hào từ 384</h3><span class="muted small">${esc(shortName(main.hex))}</span></div>
+      <div class="chips">${[1, 2, 3, 4, 5, 6].map((n) => `<button class="chip${main.moving && main.moving.line === n ? ' active' : ''}" data-action="line" data-line="${n}">Hào ${n}</button>`).join('')}</div>
+      <div id="lineOut"><p class="muted small" style="margin-top:10px">Chọn hào để xem lời hào, chú giải và luận giải.</p></div>
+    </div>`;
+  }
+
+  html += '</div>';
+  return html;
+}
+
+function topicTextOf(topic, hexId) {
+  return (topic.texts && (topic.texts[String(hexId)] || topic.texts[hexId])) || '';
+}
+
+export function lineDetailHTML(hex, lineNo, obj) {
+  if (!obj) return '<p class="muted">Không có dữ liệu hào này.</p>';
+  return `<div class="grid two" style="margin-top:10px">
+    <div>
+      <pre class="vision">${esc(obj.vision || '')}</pre>
+      <div><span class="pill gold">Hào ${lineNo}</span> <span class="grade">${esc(obj.grade || '')}</span></div>
+      <p class="small muted" style="margin-top:6px">${nl2br(obj.intro || '')}</p>
+      <h4>Lời hào</h4>
+      <p style="white-space:pre-wrap">${esc(obj.original || '')}</p>
+      <h4>Dịch nghĩa</h4>
+      <p style="white-space:pre-wrap">${esc(obj.meaning || '')}</p>
+    </div>
+    <div>
+      <h4>Chú giải</h4>
+      <p style="white-space:pre-wrap">${esc(obj.comment || '')}</p>
+      ${obj.synthesis ? `<h4>Tổng luận</h4><p style="white-space:pre-wrap">${esc(obj.synthesis)}</p>` : ''}
+      ${obj.poem ? `<h4>Thơ</h4><p style="white-space:pre-wrap">${esc(obj.poem)}</p>` : ''}
+      ${obj.conclusion ? `<h4>Kết luận</h4><p style="white-space:pre-wrap">${esc(obj.conclusion)}</p>` : ''}
+      <details><summary>Ma trận & phụ chú</summary><div class="body">
+        ${obj.matrix ? `<p><strong>Ma trận:</strong> ${nl2br(obj.matrix)}</p>` : ''}
+        ${obj.km ? `<p><strong>Khổng Minh:</strong> ${nl2br(obj.km)}</p>` : ''}
+        ${obj.other ? `<p><strong>Khác:</strong> ${nl2br(obj.other)}</p>` : ''}
+        ${obj.kmSentiment ? `<p><strong>Cảm nhận KM:</strong> ${nl2br(obj.kmSentiment)}</p>` : ''}
+        ${obj.cdSentiment ? `<p><strong>Cảm nhận CĐ:</strong> ${nl2br(obj.cdSentiment)}</p>` : ''}
+      </div></details>
+    </div>
+  </div>`;
+}
+
+const BEAST_SHORT = { 'Thanh Long': 'Long', 'Chu Tước': 'Tước', 'Câu Trần': 'Trần', 'Đằng Xà': 'Xà', 'Bạch Hổ': 'Hổ', 'Huyền Vũ': 'Vũ' };
+
+export function boardHTML(board, topics = [], topicIndex = -1) {
+  const h = board.hex;
+  const topic = topicIndex >= 0 ? topics[topicIndex] : null;
+  const yong = topic ? DUNG_THAN[topic.key] : null;
+  const primary = yong ? yong.primary : '';
+  const rows = [];
+  const cards = [];
+  for (const l of [...board.lines].reverse()) {
+    const isYong = primary === l.relative || (primary === 'Thế' && l.shi) || (primary === 'Ứng' && l.ying);
+    const dayTags = [l.dayRel, ...l.dayCmp.filter((c) => c.key === 'chong' || c.key === 'he').map((c) => c.label)].filter(Boolean).join(' · ');
+    const monthTags = [l.monthRel, ...l.monthCmp.filter((c) => c.key === 'chong' || c.key === 'he').map((c) => c.label)].filter(Boolean).join(' · ');
+    const lineLabel = ['', 'Sơ', 'Nhị', 'Tam', 'Tứ', 'Ngũ', 'Thượng'][l.n];
+    rows.push(`<tr class="${isYong ? 'yongshen ' : ''}${l.moving ? 'moving-row' : ''}">
+      <td class="beast" title="${esc(l.beast)}">${esc(BEAST_SHORT[l.beast] || l.beast)}</td>
+      <td>${l.moving && l.bian ? `<span class="rel">${esc(l.bian.relative)}</span><span class="mini">${esc(l.bian.branch)} ${esc(l.bian.element)}</span>` : '<span class="muted">—</span>'}</td>
+      <td class="moving">${l.moving ? (l.bit ? '○' : '×') : ''}</td>
+      <td class="${l.void ? 'void' : ''}"><span class="rel">${esc(l.relative)}</span><span class="mini ${PHASE_CLASS[l.phase] || ''}">${esc(l.branch)} ${esc(l.element)}</span></td>
+      <td class="${l.shi ? 'shi' : l.ying ? 'ying' : 'muted'}">${l.shi ? 'Thế' : l.ying ? 'Ứng' : ''}</td>
+      <td class="lbl-line">${lineLabel}</td>
+      <td class="${l.void ? 'void' : 'muted'}">${l.void ? '空' : ''}</td>
+      <td class="${PHASE_CLASS[l.phase] || ''}">${esc(l.phase)}</td>
+      <td class="mini" style="text-align:left">日 ${esc(dayTags)}<br>月 ${esc(monthTags)}</td>
+    </tr>`);
+    cards.push(`<div class="line-card${isYong ? ' yongshen' : ''}${l.moving ? ' moving-row' : ''}">
+      <div class="lc-top">
+        <span class="lbl-line">${lineLabel}${l.shi ? ' · Thế' : l.ying ? ' · Ứng' : ''}</span>
+        <span class="beast">${esc(BEAST_SHORT[l.beast] || l.beast)}</span>
+        <span class="moving">${l.moving ? (l.bit ? '○ động' : '× động') : ''}</span>
+      </div>
+      <div class="lc-main">
+        <span class="rel">${esc(l.relative)}</span>
+        <span class="${PHASE_CLASS[l.phase] || ''}">${esc(l.branch)} ${esc(l.element)}</span>
+        <span class="pill">${esc(l.phase)}</span>
+        ${l.void ? '<span class="pill red">Tuần không</span>' : ''}
+      </div>
+      <div class="lc-sub">${l.bian ? `Biến: ${esc(l.bian.relative)} · ${esc(l.bian.branch)} ${esc(l.bian.element)}` : 'Tĩnh'}</div>
+      <div class="lc-sub">Nhật ${esc(dayTags)} · Nguyệt ${esc(monthTags)}</div>
+    </div>`);
+  }
+
+  return `<div class="card tight">
+    <div class="hex-card">
+      ${diagram(h, board.moving)}
+      <div class="hex-info">
+        <div class="muted small">Quẻ ${h.id} · ${esc(h.binary)}</div>
+        <h2 style="margin:0 0 2px">${esc(shortName(h))}</h2>
+        <div class="muted small">${esc(fullName(h))}</div>
+        <div style="margin-top:6px">${elementPill(h.element)} <span class="pill gold">${esc(h.palace.name)} · ${esc(h.palace.type)}</span> <span class="pill">Thế ${h.palace.shi} · Ứng ${h.palace.ying}</span></div>
+        <div class="small muted" style="margin-top:4px">${esc(trigramText(h))}</div>
+      </div>
+    </div>
+    <div style="margin-top:10px">${calendarPills(board.cal)}</div>
+  </div>
+
+  <div class="card tight">
+    <div class="card-title"><h3>Bàn Lục Hào</h3>
+      <select id="boardTopicSel">
+        <option value="-1">— Dụng thần —</option>
+        ${topics.map((t, i) => DUNG_THAN[t.key] ? `<option value="${i}"${i === topicIndex ? ' selected' : ''}>${esc(t.label)}</option>` : '').join('')}
+      </select>
+    </div>
+    <div class="board-wrap">
+      <table class="board">
+        <thead><tr>
+          <th>Lục thú</th><th>Biến</th><th>Đ</th><th>Bản</th><th>Thế/Ứng</th><th>Hào</th><th>Không</th><th>Vượng</th><th>Nhật/Nguyệt</th>
+        </tr></thead>
+        <tbody>${rows.join('')}</tbody>
+      </table>
+    </div>
+    <div class="board-cards">${cards.join('')}</div>
+    ${yong ? `<div class="note">Dụng thần: <strong>${esc(yong.primary)}</strong>${yong.secondary ? ` (tham khảo ${esc(yong.secondary)})` : ''} — ${esc(yong.note)}</div>` : '<div class="method-note">Chọn dụng thần theo câu hỏi (Tài lộc → Thê Tài, bệnh → Quan Quỷ, thi cử → Quan Quỷ/Phụ Mẫu…).</div>'}
+    <div class="small muted">Ký hiệu: ○ hào dương động, × hào âm động; gạch ngang = tuần không; Thế/Ứng theo cung ${esc(h.palace.name)}.</div>
+  </div>
+
+  ${board.fushen.length ? `<div class="card tight">
+    <h3>Phục thần</h3>
+    <div class="board-wrap"><table class="board" style="min-width:420px">
+      <thead><tr><th>Lục thân</th><th>Hào</th><th>Chi</th><th>Ngũ hành</th><th>Quẻ gốc cung</th></tr></thead>
+      <tbody>${board.fushen.map((f) => `<tr><td class="rel">${esc(f.relative)}</td><td>${f.line}</td><td>${esc(f.branch)}</td><td>${esc(f.element)}</td><td class="mini">${esc(f.pureName)}</td></tr>`).join('')}</tbody>
+    </table></div>
+  </div>` : ''}
+
+  <div class="card tight">
+    <h3>Biến quẻ</h3>
+    ${board.bianHex ? `<div class="hex-card">${diagram(board.bianHex, [], true)}
+      <div class="hex-info"><h3>${esc(shortName(board.bianHex))}</h3>
+      <div class="sub">${elementPill(board.bianHex.palace.element)} ${esc(board.bianHex.palace.name)} · ${esc(board.bianHex.palace.type)}</div>
+      <div class="sub">${board.moving.length ? `Hào động: ${board.moving.join(', ')}` : ''}</div>
+      </div></div>` : '<p class="muted">Không có hào động — quẻ tĩnh.</p>'}
+  </div>`;
+}
+
+export function hexItem(h) {
+  return `<button class="hex-item" data-action="pick-hex" data-hex="${h.id}">
+    ${diagram(h, [], true)}
+    <div><div class="n">Quẻ ${h.id}</div><div class="name">${esc(shortName(h))}</div></div>
+  </button>`;
+}
+
+export function hexDetailHTML(h, texts, lines, activeLine) {
+  const t = texts || {};
+  const trans = h.transforms || {};
+  const trNames = {
+    complement: 'Phản', reverse: 'Đảo', mirror: 'Gương', opposite: 'Đối ứng', nuclear: 'Hỗ', anti: 'Phản đảo',
+  };
+  return `<div class="card">
+    <div class="hex-main">
+      <div>${diagram(h, [])}</div>
+      <div class="hex-info">
+        <div class="muted small">Quẻ ${h.id} · ${esc(h.binary)}</div>
+        <h2>${esc(shortName(h))}</h2>
+        <div class="muted small">${esc(fullName(h))}</div>
+        <div style="margin-top:6px">${elementPill(h.element)} <span class="pill gold">${esc(h.palace.name)} · ${esc(h.palace.type)}</span> <span class="pill">Thế ${h.palace.shi} / Ứng ${h.palace.ying}</span></div>
+        <div class="small muted" style="margin-top:4px">${esc(trigramText(h))}</div>
+        <div style="margin-top:8px">${['complement', 'reverse', 'mirror', 'opposite', 'nuclear', 'anti'].map((k) => trans[k] && hexById(trans[k]) ? `<span class="pill">${trNames[k]}: ${esc(shortName(hexById(trans[k])))}</span>` : '').join('')}</div>
+        <div class="row" style="margin-top:10px">
+          <a class="btn small" href="#/ban-que/${h.id}">Lập bàn Lục Hào</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Đại ý</h3>
+    ${briefHTML(t)}
+  </div>
+
+  <div class="card">
+    <h3>Sáu hào</h3>
+    ${lines ? [6, 5, 4, 3, 2, 1].map((n) => {
+      const obj = lines[String(n)];
+      if (!obj) return '';
+      return `<details${activeLine === n ? ' open' : ''}><summary>Hào ${n}${n === h.palace.shi ? ' · Thế' : n === h.palace.ying ? ' · Ứng' : ''} — ${esc(obj.grade || '')}</summary>
+        <div class="body">
+          <pre class="vision">${esc(obj.vision || '')}</pre>
+          <p style="white-space:pre-wrap">${esc(obj.original || '')}</p>
+          <p style="white-space:pre-wrap">${esc(obj.meaning || '')}</p>
+          ${obj.comment ? `<p class="small muted" style="white-space:pre-wrap;margin-top:8px">${esc(obj.comment)}</p>` : ''}
+        </div></details>`;
+    }).join('') : '<p class="muted">Chưa nạp dữ liệu hào.</p>'}
+  </div>`;
+}
+
+function briefHTML(t) {
+  const fields = [
+    ['Cách cục', t.meaning], ['Hình tượng', t.image], ['Thoán từ', t.thoan],
+    ['Đoán', t.chiem], ['Lời khuyên', t.advice], ['Ứng hợp', t.ungHop],
+  ];
+  return fields.filter(([, v]) => v).map(([k, v]) => `<details><summary>${k}</summary><div class="body"><p>${nl2br(v)}</p></div></details>`).join('');
+}
+
+export function bigHexSearchResults(hexes) {
+  if (!hexes.length) return '<div class="empty">Không tìm thấy quẻ phù hợp.</div>';
+  return `<div class="hex-grid">${hexes.map(hexItem).join('')}</div>`;
+}
