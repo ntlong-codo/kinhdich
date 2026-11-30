@@ -66,6 +66,7 @@ a { color: var(--gold-soft); }
   background: rgba(212, 162, 76, .08);
 }
 .brand h1 { margin: 0; font-size: 1.05rem; }
+.app-ver { font-size: .62rem; font-weight: 500; letter-spacing: .02em; color: var(--muted); }
 .brand p { margin: 0; font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .badge {

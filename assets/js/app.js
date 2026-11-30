@@ -7,6 +7,7 @@ import {
 import { calendarInfo } from './calendar.js';
 import { analyze, METHODS, groups, sequenceReading, digitSum } from './numerology.js';
 import { elementRelation } from './core.js';
+import { APP_VERSION } from './version.js';
 import { buildBoard } from './liuyao.js';
 import {
   analysisHTML, boardHTML, bigHexSearchResults, hexDetailHTML, lineDetailHTML,
@@ -524,6 +525,11 @@ function onSubmit(e) {
 /* ---------- Khởi động ---------- */
 
 function renderHeader() {
+  const ver = $('#appVer');
+  if (ver) {
+    ver.textContent = `v${APP_VERSION}`;
+    ver.title = `Phiên bản web v${APP_VERSION}`;
+  }
   try {
     const now = new Date();
     const cal = calendarInfo(now);
@@ -537,7 +543,7 @@ function setSource() {
   const s = getStore();
   const el = $('#dataSource');
   el.textContent = s.source === 'JSON tĩnh (repo)' ? 'JSON' : (s.api ? 'Sheet 2027' : s.source);
-  el.title = `${s.source}${s.version ? ` · bản ${s.version}` : ''}`;
+  el.title = `${s.source}${s.version ? ` · API ${s.version}` : ''} · web v${APP_VERSION}`;
 }
 
 async function boot() {

@@ -1,5 +1,7 @@
 # Kinh Dịch 2027
 
+**Phiên bản:** v2027.2.0 · [GitHub Releases](../../releases)
+
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
 - Nhập **hai chuỗi** (số điện thoại, năm sinh, họ tên…) → một quẻ, có hào động và quẻ biến.
@@ -38,7 +40,8 @@ apps-script/
   Mermaid.gs     sinh mã Mermaid cho tab Ma_Tran
 data/            64 quẻ, văn bản, chủ đề, 384 hào, linh số, hoa giáp
 tests/           node:test (engine + hợp đồng dữ liệu)
-tools/           serve.mjs, build-data.mjs, export-sheet.mjs, ui-shot.mjs
+tools/           serve.mjs, build-data.mjs, export-sheet.mjs, ui-shot.mjs,
+                 release.mjs, rollback.mjs, backup.mjs
 ```
 
 ## Dữ liệu
@@ -141,17 +144,64 @@ Bản 2027 sửa hai lỗi của bản 2026:
 
 Màu: tím = cạnh hào Nội (x), vàng = hào Ngoại (y), xanh lá = cặp đối ứng, đỏ/xanh dương = từ quẻ chính (lẻ/chẵn), cam/cyan = về quẻ đối ứng (lẻ/chẵn).
 
+## Phiên bản, sao lưu và phục hồi
+
+Mỗi lần sửa xong, phát hành một phiên bản. Số phiên bản có dạng `2027.LỚN.NHỎ`:
+
+| Lệnh | Dùng khi | Ví dụ |
+| --- | --- | --- |
+| `--small` (mặc định) | sửa nhỏ, vá lỗi | 2027.1.0 → 2027.1.1 |
+| `--big` | thêm tính năng / thay đổi lớn, reset số nhỏ | 2027.1.1 → 2027.2.0 |
+| `--edition` | sang năm mới | 2027.x.y → 2028.0.0 |
+
+Phát hành (sau khi đã sửa và thử xong):
+
+```bash
+npm run release -- --small "sửa lỗi hiển thị hào động"
+npm run release -- --big "thêm trang sơ đồ quẻ"
+npm run release -- --edition "bản 2028"
+```
+
+Script `tools/release.mjs` sẽ:
+
+1. Tăng version đồng bộ trong `package.json`, `assets/js/version.js`, `apps-script/Code.gs`, `README.md`.
+2. Chạy `npm test`; test không qua thì dừng, chưa commit.
+3. Commit toàn bộ thay đổi và tạo tag annotated `v2027.x.y`.
+4. Xuất bản dự phòng `../backups/kinhdich-2027.x.y.zip`.
+5. Push `main` + tag; workflow `.github/workflows/release.yml` tạo GitHub Release kèm zip mã nguồn.
+
+**`assets/js/config.js` luôn bị loại khỏi commit** vì có thể chứa API URL/Token cục bộ. Bản công khai dùng `config.js` đã commit (API trống) và tự quay về JSON.
+
+Xem/xuất lại bản dự phòng:
+
+```bash
+git tag -n                              # danh sách phiên bản
+npm run backup -- v2027.2.0            # xuất zip bất kỳ tag nào
+```
+
+Phục hồi khi bản mới bị lỗi:
+
+```bash
+npm run rollback -- v2027.2.0 --dry-run   # xem trước
+npm run rollback -- v2027.2.0 "hoàn tác bản 2027.2.1"
+```
+
+Rollback tạo **commit revert** về đúng mã nguồn của tag, chạy test, rồi phát hành một phiên bản nhỏ mới (ví dụ 2027.2.2) và push. Tag cũ và GitHub Release cũ vẫn còn nguyên để quay lại lần nữa. Không xóa tag, không force-push `main`.
+
+Nếu GitHub Actions bị tắt: vào **Settings → Actions → General** bật lại, hoặc tạo Release thủ công cho tag vừa đẩy. Bản cũ vẫn tải được từ tab **Releases** hoặc file zip trong `../backups`.
+
 ## Kiểm thử
 
 ```bash
 npm test
 # hoặc
-node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs
+node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs tests/version.test.mjs
 ```
 
 - `engine.test.mjs`: 64 quẻ/bát cung, nạp giáp, lục thân, ngũ hành, lịch âm (Tết 2024/2025), can chi, tuần không, bàn Lục Hào, 15 phép số học, quan hệ quẻ.
 - `data.test.mjs`: hợp đồng dữ liệu (64 quẻ, 64 văn bản, 43 chủ đề, 384 hào, 81 linh số, 60 hoa giáp).
 - `mermaid.test.mjs`: ma trận Mermaid sinh đúng 37 cạnh, 33 cạnh tô màu, chỉ số `linkStyle` khớp nhóm màu.
+- `version.test.mjs`: version đồng bộ giữa package, web, Apps Script và README.
 
 ## Quyền riêng tư
 
