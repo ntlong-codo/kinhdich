@@ -1,10 +1,10 @@
 // Điều khiển ứng dụng: định tuyến, sự kiện, nạp dữ liệu.
 
 import {
-  loadCore, loadTexts, loadTopics, loadLinhso, loadLines,
+  loadCore, loadTexts, loadTopics, loadLinhso, loadLines, loadLthg, loadRelation,
   getStore, hexById, hexByBits, searchHex,
 } from './data.js';
-import { calendarInfo } from './calendar.js';
+import { calendarInfo, solarToLunar, yearPillar } from './calendar.js';
 import { analyze, METHODS, groups, digitSum } from './numerology.js';
 import { analyzeV2, V2_METHODS, v2Availability, digitsOf } from './numerology2.js';
 import { elementRelation, flipBits } from './core.js';
@@ -12,9 +12,10 @@ import { APP_VERSION } from './version.js';
 import { buildBoard } from './liuyao.js';
 import { movingRule, relationTargets, LINE_NAMES } from './sodo.js';
 import { matrixSVG, mermaidCode } from './matrix.js';
+import { NAME_MODES, pairReading, personInfo, relationFacts } from './relation.js';
 import {
   analysisHTML, boardHTML, bigHexSearchResults, hexDetailHTML, lineCompareHTML, lineDetailHTML,
-  calendarPills, diagram, elementPill, esc, linhsoHTML, sodoHTML,
+  calendarPills, diagram, elementPill, esc, linhsoHTML, sodoHTML, relationHTML, relationTopicBody,
 } from './render.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -30,6 +31,11 @@ const state = {
   numMethod: 'tach-doi', numMoving: null, numAutoLine: null,
   numHexId: 0, numLine: null, numYong: 'Thế',
   numMode: 'sim', numV2Done: false, numV2TimeOn: true, numV2Method: 'mai-hoa-hai-so',
+  rel: {
+    a: { name: '', gender: 'male', date: '' },
+    b: { name: '', gender: 'female', date: '' },
+    mode: 'khong-dau', topicIndex: -1, topicSeeded: false, done: false, result: null,
+  },
   booted: false,
 };
 
@@ -74,6 +80,14 @@ function ensureTexts() {
 function ensureLinhso() {
   if (getStore().linhso.length) return Promise.resolve();
   return loadLinhso().catch(() => []);
+}
+function ensureLthg() {
+  if (getStore().lthg.length) return Promise.resolve(getStore().lthg);
+  return loadLthg();
+}
+function ensureRelation() {
+  if (getStore().relation) return Promise.resolve(getStore().relation);
+  return loadRelation();
 }
 
 /* ---------- Khung màn hình ---------- */
@@ -777,13 +791,112 @@ function docHTML() {
       <li>Không xuất các cột ghi chú cá nhân. Lỗi nguồn đã biết: quẻ 56 (Hỏa Sơn Lữ) sai cột D/B trong sheet gốc — bản dựng giữ cảnh báo tại <code>data/BUILD_WARNINGS.txt</code>.</li>
       <li>Khi cấu hình <code>API_URL</code>, ứng dụng ưu tiên dữ liệu từ Sheet 2027; nếu lỗi sẽ quay về JSON trong repo.</li>
     </ul>
-    <h3>7. Lưu ý</h3>
+    <h3>7. Quan hệ hai người</h3>
+    <ul>
+      <li><strong>Hai tên → hai quẻ:</strong> quẻ người thứ nhất = Nội quái tên A × Ngoại quái tên B; quẻ người thứ hai đảo lại. Hào động = (tổng A + tổng B) ÷ 6, dư 0 → hào 6, dùng chung cho cả hai quẻ.</li>
+      <li><strong>Bốn cách đếm tên theo workbook:</strong> Không Dấu (mỗi chữ 1), Có Dấu (+1 mỗi dấu thanh), Dấu và Nét (+ dấu mũ/trăng/óc và nét chữ đ), Thần Số Ai Cập (bảng quy đổi chữ cái của workbook). Tổng ÷ 8, dư 0 → 8: 1 Càn … 8 Khôn.</li>
+      <li><strong>Khối hôn nhân:</strong> 3 đời vợ/chồng theo nạp âm năm sinh + giới tính + tháng sinh âm lịch; tháng phá sự nghiệp theo chi năm + tháng; Cao Ly Đầu Hình tra can chồng × chi vợ; Đại Kỵ Hiệp Hôn theo tuổi từng người; 5 mức Diễn đàn Tam Thế chỉ để tham khảo.</li>
+      <li><strong>Lỗi nguồn đã sửa:</strong> bảng tháng dùng đúng bảng Nam/Nữ; chữ hoa có dấu được đếm đúng; mỗi người tự lấy quái từ tên mình thay vì trộn hai cách đếm của workbook.</li>
+    </ul>
+    <h3>8. Lưu ý</h3>
     <ul>
       <li>Can chi tính theo múi giờ 7; tiết khí theo thuật toán Hồ Ngọc Đức.</li>
       <li>Số nét chữ Latin là quy ước gần đúng để tạo số, không phải bút thuận Hán tự.</li>
       <li>Kết quả mang tính tham khảo văn hóa, không thay thế quyết định thực tế.</li>
     </ul>
   </div>`;
+}
+
+/* ---------- Quan hệ hai người ---------- */
+
+function relBirth(dateStr) {
+  if (!dateStr) return null;
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const lunar = solarToLunar(d, m, y);
+  return { canChi: yearPillar(lunar.year).canChi, lunar };
+}
+
+function relPersonFieldsHTML(side, legend, p) {
+  const id = (k) => `rel${side}${k}`;
+  return `<fieldset class="rel-person">
+    <legend>${esc(legend)}</legend>
+    <div class="field"><label for="${id('Name')}">Họ tên</label>
+      <input type="text" id="${id('Name')}" value="${esc(p.name)}" placeholder="Nguyễn Văn An" autocomplete="off"></div>
+    <div class="field"><label for="${id('Gender')}">Giới tính</label>
+      <select id="${id('Gender')}">
+        <option value="male"${p.gender === 'male' ? ' selected' : ''}>Nam</option>
+        <option value="female"${p.gender === 'female' ? ' selected' : ''}>Nữ</option>
+      </select></div>
+    <div class="field"><label for="${id('Date')}">Ngày sinh dương lịch (không bắt buộc)</label>
+      <input type="date" id="${id('Date')}" value="${esc(p.date)}"></div>
+  </fieldset>`;
+}
+
+function relScreenHTML() {
+  const r = state.rel;
+  const mode = NAME_MODES.find((m) => m.key === r.mode) || NAME_MODES[0];
+  const topics = getStore().topics;
+  return `${banner()}
+  <form id="relForm" class="card" autocomplete="off">
+    <div class="card-title"><h2>Quan hệ hai người</h2><span class="pill gold">Hai quẻ song song</span></div>
+    <p class="muted small" style="margin-top:0">Nhập họ tên hai người để ra hai quẻ đối chiếu. Thêm ngày sinh dương lịch (tự đổi âm lịch, can chi) để mở khối hôn nhân: 3 đời vợ/chồng, Cao Ly Đầu Hình, Đại Kỵ Hiệp Hôn.</p>
+    <div class="grid two">
+      ${relPersonFieldsHTML('A', 'Người thứ nhất', r.a)}
+      ${relPersonFieldsHTML('B', 'Người thứ hai', r.b)}
+    </div>
+    <div class="field"><label>Cách xem tên</label>
+      <div class="chips">${NAME_MODES.map((m) => `<button type="button" class="chip${r.mode === m.key ? ' active' : ''}" data-action="rel-mode" data-key="${m.key}">${esc(m.label)}</button>`).join('')}</div>
+      <div class="method-note" id="relModeNote">${esc(mode.note)}</div>
+    </div>
+    <div class="field"><label for="relTopicSel">Chủ đề luận</label>
+      <select id="relTopicSel">
+        <option value="-1">— Chọn chủ đề —</option>
+        ${topics.map((t, i) => `<option value="${i}"${i === r.topicIndex ? ' selected' : ''}>${esc(t.label)}</option>`).join('')}
+      </select>
+    </div>
+    <button class="btn block" type="submit">Xem quan hệ</button>
+  </form>
+  <div id="relOut">${r.done && r.result ? '' : '<div class="card"><p class="muted">Nhập tên hai người rồi bấm Xem quan hệ.</p></div>'}</div>`;
+}
+
+async function runRelation(e, opts = {}) {
+  if (e && e.preventDefault) e.preventDefault();
+  const form = $('#relForm');
+  if (!form) return;
+  const a = { name: $('#relAName').value.trim(), gender: $('#relAGender').value, date: $('#relADate').value };
+  const b = { name: $('#relBName').value.trim(), gender: $('#relBGender').value, date: $('#relBDate').value };
+  if (!a.name || !b.name) { toast('Nhập họ tên cả hai người.'); return; }
+  state.rel.a = a;
+  state.rel.b = b;
+  const sel = $('#relTopicSel');
+  if (sel) state.rel.topicIndex = Number(sel.value);
+  const btn = $('#relForm button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = 'Đang luận…';
+  try {
+    await Promise.all([ensureTopics(), ensureTexts(), ensureLthg(), ensureRelation()]);
+    const store = getStore();
+    const pair = pairReading(a.name, b.name, state.rel.mode, store);
+    if (!pair.hexA || !pair.hexB) throw new Error('Không lập được cặp quẻ từ tên đã nhập.');
+    const birthA = relBirth(a.date);
+    const birthB = relBirth(b.date);
+    const infoA = personInfo(store, { name: a.name, gender: a.gender, canChi: birthA && birthA.canChi, lunar: birthA && birthA.lunar });
+    const infoB = personInfo(store, { name: b.name, gender: b.gender, canChi: birthB && birthB.canChi, lunar: birthB && birthB.lunar });
+    const facts = relationFacts({ A: infoA, B: infoB, relation: store.relation });
+    state.rel.result = { pair, infoA, infoB, facts };
+    state.rel.done = true;
+    $('#relOut').innerHTML = relationHTML({
+      pair, infoA, infoB, facts,
+      topics: store.topics, topicIndex: state.rel.topicIndex, texts: store.texts || {},
+    });
+    if (opts.scroll !== false) $('#relOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    toast(err.message || 'Không luận được quan hệ.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Xem quan hệ';
+  }
 }
 
 /* ---------- Điều hướng ---------- */
@@ -833,6 +946,16 @@ async function renderApp() {
       break;
     case 'phuong-phap':
       $('#view').innerHTML = `${banner()}${docHTML()}`;
+      break;
+    case 'quan-he':
+      await ensureTopics();
+      if (!state.rel.topicSeeded) {
+        const i = getStore().topics.findIndex((t) => t.key === 'hon-nhan');
+        if (i >= 0) state.rel.topicIndex = i;
+        state.rel.topicSeeded = true;
+      }
+      $('#view').innerHTML = relScreenHTML();
+      if (state.rel.done) { await runRelation(null, { scroll: false }); }
       break;
     default:
       location.hash = '#/day-so';
@@ -926,6 +1049,12 @@ function onChange(e) {
   } else if (t.id === 'sodoHexSel' || t.id === 'sodoDate' || t.classList.contains('sodo-mv')) {
     if (t.id === 'sodoDate') state.sodoDateStr = t.value;
     updateSodo();
+  } else if (t.id === 'relTopicSel') {
+    state.rel.topicIndex = Number(t.value);
+    if (state.rel.done && state.rel.result) {
+      const topic = getStore().topics[state.rel.topicIndex] || null;
+      $('#relTopicOut').innerHTML = relationTopicBody(topic, state.rel.result.pair);
+    }
   }
 }
 
@@ -963,6 +1092,16 @@ function onClick(e) {
   if (chip) { fillExample(chip.dataset.example); return; }
   const act = e.target.closest('[data-action]');
   if (!act) return;
+  if (act.dataset.action === 'rel-mode') {
+    const key = act.dataset.key;
+    if (!key || key === state.rel.mode) return;
+    state.rel.mode = key;
+    $$('[data-action="rel-mode"]').forEach((b) => b.classList.toggle('active', b.dataset.key === key));
+    const note = $('#relModeNote');
+    if (note) note.textContent = (NAME_MODES.find((m) => m.key === key) || {}).note || '';
+    if (state.rel.done) runRelation(null, { scroll: false });
+    return;
+  }
   if (act.dataset.action === 'line') { showLine(act); }
   if (act.dataset.action === 'num-mode') {
     const mode = act.dataset.mode === 'chuan' ? 'chuan' : 'sim';
@@ -1035,6 +1174,7 @@ function onSubmit(e) {
     if (state.numMode === 'chuan') runNumbersV2();
     else runNumbers();
   }
+  if (e.target.id === 'relForm') runRelation(e);
 }
 
 /* ---------- Khởi động ---------- */

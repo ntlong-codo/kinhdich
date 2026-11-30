@@ -1,6 +1,6 @@
 # Kinh Dịch 2027
 
-**Phiên bản:** v2027.5.7 · [GitHub Releases](../../releases)
+**Phiên bản:** v2027.6.0 · [GitHub Releases](../../releases)
 
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
@@ -10,6 +10,7 @@ Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook
 - Nhập **hai chuỗi** (số điện thoại, năm sinh, họ tên…) → một quẻ, có hào động và quẻ biến.
 - **Bàn Lục Hào** cho 64 quẻ: nạp giáp, lục thân, lục thú, thế/ứng, tuần không, vượng suy theo tháng lệnh, phục thần.
 - **Sơ đồ quẻ**: mỗi nút đều vẽ hình quẻ — quẻ chủ, quẻ biến, đối ứng (đổi Nội/Ngoại), gương, tổng, **Complement (đảo cả sáu hào), Hỗ, Anti** và **6 phép chu kỳ Evolution +32 → CycleNext +1** của `DM64`; mỗi nút kèm số hào khác và quan hệ ngũ hành, luận hào động theo 7 quy tắc Chu Hy.
+- **Quan hệ** (tab mới): nhập họ tên hai người → hai quẻ song song (Nội người này × Ngoại người kia), hào động chung từ tổng hai tên; chọn 4 cách đếm tên của workbook — **Không Dấu**, **Có Dấu**, **Dấu và Nét**, **Thần Số Ai Cập**. Nhập thêm ngày sinh dương lịch (tự đổi âm lịch, can chi, nạp âm) để mở **khối hôn nhân**: **3 đời vợ/chồng** theo nạp âm + giới tính + tháng sinh âm, **tháng phá sự nghiệp bên vợ/chồng**, **Cao Ly Đầu Hình** (can chồng × chi vợ), **Đại Kỵ Hiệp Hôn** từng tuổi, kèm 5 mức **Diễn đàn Tam Thế** để tham khảo. Có chọn chủ đề luận giải chung cho cả hai quẻ.
 - Lịch âm, can chi ngày/tháng/năm/giờ, tiết khí (múi giờ 7).
 - 384 hào từ, kèm đại ý, dự báo, lời khuyên, nguyên văn · Tượng viết, Hán-Việt · Dịch · Giảng (cột F–J của `DM384`), 43 chủ đề luận giải, 81 linh số, 60 hoa giáp.
 - **Linh số**: lấy 4 số cuối của dãy, chia vòng 80 (dư 0 → 80); dãy từ 81 trở lên rơi vào 1 thì dùng lời linh số 81 — linh số 1 chỉ dành riêng cho số 1. Khối kết quả hiện lời ngắn (tên, thơ) trên cùng; phần luận dài nằm sau nút **Mở nội dung luận**.
@@ -41,15 +42,16 @@ assets/js/
   sodo.js        sơ đồ quẻ (biến, đối ứng, gương, tổng) và quy tắc luận hào động
   numerology.js  15 phép số học, 2 chuỗi → quẻ
   compare.js     quan hệ giữa hai quẻ, biến đổi quẻ
+  relation.js    quan hệ hai người: đếm tên, cặp quẻ, tra bảng hôn nhân
   render.js      dựng HTML
   app.js         định tuyến, sự kiện
 apps-script/
   Code.gs        Web App API đọc Sheet 2027 (chỉ tab Kinh Dịch)
   Mermaid.gs     sinh mã Mermaid cho tab Ma_Tran
-data/            64 quẻ, văn bản, chủ đề, 384 hào, linh số, hoa giáp
+data/            64 quẻ, văn bản, chủ đề, 384 hào, linh số, hoa giáp, quan hệ
 tests/           node:test (engine + hợp đồng dữ liệu)
-tools/           serve.mjs, build-data.mjs, export-sheet.mjs, ui-shot.mjs,
-                 release.mjs, rollback.mjs, backup.mjs
+tools/           serve.mjs, build-data.mjs, build-relation.mjs, export-sheet.mjs,
+                 ui-shot.mjs, release.mjs, rollback.mjs, backup.mjs
 ```
 
 ## Dữ liệu
@@ -69,6 +71,12 @@ node tools/export-sheet.mjs ../2026.xlsx ../2025.xlsx ../KinhDich-2027-Data.xlsx
 ```
 
 Lỗi nguồn đã biết: **quẻ 56 (Hỏa Sơn Lữ)** sai cột D/B trong sheet gốc — xem `data/BUILD_WARNINGS.txt`.
+
+Bảng hôn nhân của tab Quan hệ dựng riêng từ 2 tab `60-LTHG` + `Cao-Ly` của `2025.xlsx` (không đọc tab ghi chú):
+
+```bash
+node tools/build-relation.mjs ../2025.xlsx
+```
 
 ## Đưa lên GitHub Pages
 

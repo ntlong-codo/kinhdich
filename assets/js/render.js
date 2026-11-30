@@ -5,6 +5,7 @@ import { compareResult } from './compare.js';
 import { DUNG_THAN, buildBoard } from './liuyao.js';
 import { hexById } from './data.js';
 import { relationTargets, movingRule, LINE_NAMES, YONG } from './sodo.js';
+import { NAME_MODES } from './relation.js';
 
 export function esc(v) {
   return String(v == null ? '' : v)
@@ -521,8 +522,122 @@ export function sodoHTML({ hex, moving = [], cal, dateStr = '', board, bianBoard
   </div>`;
 }
 
-export function hexItem(h) {
-  return `<button class="hex-item" data-action="pick-hex" data-hex="${h.id}">
+/* ---------- Quan hệ hai người ---------- */
+
+function relHexCard({ label, person, hex, bian, moving, sum, tri, texts }) {
+  const t = (texts && texts[String(hex.id)]) || {};
+  const lunarLabel = person.lunar
+    ? `${person.lunar.day}/${person.lunar.month}${person.lunar.leap ? ' nhuận' : ''} âm lịch`
+    : '';
+  return `<div class="card tight rel-card">
+    <div class="card-title"><h3>${esc(label)}</h3><span class="pill">Tổng ${sum} → ${esc(TRIGRAMS[tri].name)} ${TRIGRAMS[tri].symbol}</span></div>
+    <div class="rel-name">${esc(person.name)}${person.element ? ` ${elementPill(person.element)}` : ''}</div>
+    ${person.canChi ? `<div class="small muted">Tuổi ${esc(person.canChi)}${person.napAm ? ` · nạp âm ${esc(person.napAm)}` : ''}${lunarLabel ? ` · sinh ${esc(lunarLabel)}` : ''}</div>` : '<div class="small muted">Chưa nhập ngày sinh — chỉ luận theo tên.</div>'}
+    <div class="hex-card" style="margin-top:10px">
+      ${diagram(hex, [moving])}
+      <div class="hex-info">
+        <div class="muted small">Quẻ ${hex.id} · ${esc(hex.binary)}</div>
+        <h3 style="margin:0">${esc(shortName(hex))}</h3>
+        <div class="muted small">${esc(fullName(hex))}</div>
+        <div style="margin-top:6px">${elementPill(hex.element)} <span class="pill gold">${esc(hex.palace.name)} · ${esc(hex.palace.type)}</span></div>
+        <div class="small muted" style="margin-top:4px">${esc(trigramText(hex))}</div>
+      </div>
+    </div>
+    <div class="rel-change">
+      <span class="pill red">Hào động ${moving}</span>
+      ${bian ? `<span class="rel-arrow">→</span>${diagram(bian, [], true)}<span class="small">${esc(shortName(bian))}</span>` : ''}
+    </div>
+    ${t.poem ? `<p class="rel-poem">${nl2br(t.poem)}</p>` : ''}
+    ${t.meaning ? `<p class="small muted rel-meaning">${esc(t.meaning)}</p>` : ''}
+    <div class="row" style="margin-top:8px">
+      <a class="btn ghost small" href="#/ban-que/${hex.id}?lines=${moving}">Bàn Lục Hào</a>
+      <a class="btn ghost small" href="#/que/${hex.id}">Xem quẻ</a>
+    </div>
+  </div>`;
+}
+
+export function relationTopicBody(topic, pair) {
+  if (!topic) return '<p class="muted">Chọn chủ đề để xem luận giải cho cả hai quẻ.</p>';
+  const one = (hex) => {
+    const txt = (topic.texts && (topic.texts[String(hex.id)] || topic.texts[hex.id])) || '';
+    return `<h4 style="margin:12px 0 4px">${esc(shortName(hex))} — quẻ ${hex.id}</h4>
+      <p class="rel-topic-text">${txt ? nl2br(txt) : '<span class="muted">Chủ đề này chưa có luận giải cho quẻ.</span>'}</p>`;
+  };
+  return one(pair.hexA) + one(pair.hexB);
+}
+
+function relPersonMarriage({ person, marriage, phase, daiKy, months }) {
+  const role = person.gender === 'female' ? 'Vợ' : 'Chồng';
+  if (!person.lunar) {
+    return `<div class="rel-person-block">
+      <h4>${esc(role)} · ${esc(person.name)}</h4>
+      <p class="muted small">Cần ngày sinh dương lịch để tra 3 đời vợ/chồng và tháng phá sự nghiệp.</p>
+    </div>`;
+  }
+  const monthName = (i) => months[i] || String(i + 1);
+  const phaseRows = phase ? months.map((n, i) => [n, phase[i]]).filter(([, v]) => v) : [];
+  return `<div class="rel-person-block">
+    <h4>${esc(role)} · ${esc(person.name)}</h4>
+    <div class="small muted">Tuổi ${esc(person.canChi)}${person.napAm ? ` · nạp âm ${esc(person.napAm)} ${elementPill(person.element)}` : ''} · sinh tháng ${esc(monthName(person.lunar.month - 1))} âm lịch</div>
+    <div class="kv"><span class="k">3 đời ${role === 'Vợ' ? 'chồng' : 'vợ'}</span><span class="v">${esc(marriage) || '<span class="muted">—</span>'}</span></div>
+    <div class="rel-phase">${phaseRows.length
+      ? phaseRows.map(([n, v]) => `<span class="pill red">Tháng ${esc(n)}: ${esc(v)}</span>`).join(' ')
+      : '<span class="pill">Không phạm tháng nào</span>'}</div>
+    ${daiKy ? `<details class="rel-daiky"><summary>Đại Kỵ Hiệp Hôn · tuổi ${esc(person.canChi)}</summary>
+      <div class="body rel-daiky-body">${nl2br(daiKy)}</div></details>`
+      : '<p class="small muted">Chưa có mục Đại Kỵ cho tuổi này.</p>'}
+  </div>`;
+}
+
+function relMarriageBlock({ facts }) {
+  if (!facts) {
+    return `<div class="card"><h3>Khối hôn nhân</h3>
+      <p class="muted">Nhập ngày sinh dương lịch cho cả hai người để tra 3 đời vợ/chồng, Cao Ly Đầu Hình và Đại Kỵ Hiệp Hôn.</p></div>`;
+  }
+  const { chong, vo, people, months, caoLy } = facts;
+  const caoLyHTML = caoLy
+    ? `<div class="rel-caoly">
+        <div class="card-title"><h4 style="margin:0">Cao Ly Đầu Hình</h4>
+          <span class="pill ${/kỵ|xấu|buồn|biệt ly|tuyệt/i.test(caoLy.verdict || '') ? 'red' : 'gold'}">${esc(caoLy.verdict || 'Nguồn chưa có kết luận')}</span></div>
+        <div class="small muted">${esc(caoLy.title || `Chồng ${chong.stem} · Vợ ${vo.branch}`)}</div>
+        ${caoLy.prose ? `<p class="rel-prose">${nl2br(caoLy.prose)}</p>` : ''}
+        ${caoLy.poem ? `<p class="rel-poem">${nl2br(caoLy.poem)}</p>` : ''}
+      </div>`
+    : `<p class="muted small">Cần biết can của chồng và chi của vợ — nhập ngày sinh cho cả hai người.</p>`;
+  return `<div class="card rel-marriage">
+    <h3>Khối hôn nhân</h3>
+    <p class="small muted">Chồng tính theo can năm sinh, vợ tính theo chi năm sinh. Hai người cùng giới thì người thứ nhất giữ vai chồng.</p>
+    <div class="grid two">${people.map((p) => relPersonMarriage({ ...p, months })).join('')}</div>
+    ${caoLyHTML}
+    <details class="rel-tamthe"><summary>Diễn đàn Tam Thế — 5 mức tham khảo</summary>
+      <div class="body">${(facts.tamThe || []).map((t) => `<details><summary>${esc(t.grade)}</summary><div class="body">${nl2br(t.text)}</div></details>`).join('')}
+      <p class="small muted">Workbook chỉ liệt kê 5 mức này, không gắn công thức chọn mức cho một cặp cụ thể.</p></div>
+    </details>
+  </div>`;
+}
+
+export function relationHTML({ pair, infoA, infoB, facts, topics = [], topicIndex = -1, texts }) {
+  const mode = NAME_MODES.find((m) => m.key === pair.mode) || NAME_MODES[0];
+  const topic = topicIndex >= 0 ? topics[topicIndex] : null;
+  return `
+  <div class="grid two rel-pair">
+    ${relHexCard({ label: 'Người thứ nhất', person: infoA, hex: pair.hexA, bian: pair.bianA, moving: pair.moving, sum: pair.sumA, tri: pair.triA, texts })}
+    ${relHexCard({ label: 'Người thứ hai', person: infoB, hex: pair.hexB, bian: pair.bianB, moving: pair.moving, sum: pair.sumB, tri: pair.triB, texts })}
+  </div>
+  <div class="method-note">Cách xem tên: <strong>${esc(mode.label)}</strong> — ${esc(mode.note)} Tổng hai tên ${pair.sumA} + ${pair.sumB} = ${pair.sumA + pair.sumB}; hào động ${pair.moving} là hào chung cho cả hai quẻ.</div>
+  <div class="card">
+    <div class="card-title"><h3>Luận theo chủ đề</h3></div>
+    <select id="relTopicSel">
+      <option value="-1">— Chọn chủ đề —</option>
+      ${topics.map((t, i) => `<option value="${i}"${i === topicIndex ? ' selected' : ''}>${esc(t.label)}</option>`).join('')}
+    </select>
+    <div id="relTopicOut" class="rel-topic">${relationTopicBody(topic, pair)}</div>
+  </div>
+  ${relMarriageBlock({ facts })}
+  `;
+}
+
+export function hexItem(h) {  return `<button class="hex-item" data-action="pick-hex" data-hex="${h.id}">
     ${diagram(h, [], true)}
     <div><div class="n">Quẻ ${h.id}</div><div class="name">${esc(shortName(h))}</div></div>
   </button>`;

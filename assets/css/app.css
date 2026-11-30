@@ -139,7 +139,7 @@ a { color: var(--gold-soft); }
 
 .tabbar {
   position: fixed; z-index: 30; left: 0; right: 0; bottom: 0;
-  display: grid; grid-template-columns: repeat(6, 1fr);
+  display: grid; grid-template-columns: repeat(7, 1fr);
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   background: var(--tab-bg);
   backdrop-filter: blur(14px);
@@ -178,7 +178,7 @@ a { color: var(--gold-soft); }
 
 .field { margin-bottom: 12px; }
 .field label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 5px; letter-spacing: .02em; }
-input[type="text"], input[type="search"], input[type="datetime-local"], select, textarea {
+input[type="text"], input[type="search"], input[type="datetime-local"], input[type="date"], select, textarea {
   width: 100%; padding: 11px 12px;
   background: var(--surface); color: var(--text);
   border: 1px solid var(--line); border-radius: 11px;
@@ -551,4 +551,25 @@ pre.vision {
     box-shadow: var(--shadow);
   }
   body { padding-bottom: 120px; }
+}
+/* ----- Quan hệ hai người ----- */
+.rel-person { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 2px; margin: 0; min-width: 0; }
+.rel-person legend { padding: 0 6px; color: var(--gold-soft); font-size: .8rem; }
+.rel-person .field:last-child { margin-bottom: 8px; }
+.rel-name { font-weight: 600; font-size: 1rem; margin-top: 2px; }
+.rel-change { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.rel-arrow { color: var(--gold); }
+.rel-poem { white-space: pre-wrap; font-style: italic; color: var(--gold-soft); margin: 10px 0 0; }
+.rel-meaning { margin: 6px 0 0; }
+.rel-topic-text { font-size: .9rem; white-space: pre-wrap; }
+.rel-person-block { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.rel-person-block h4 { margin: 0 0 4px; color: var(--gold-soft); }
+.rel-phase { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rel-caoly { border-top: 1px dashed var(--line); margin-top: 14px; padding-top: 10px; }
+.rel-prose { font-size: .88rem; margin-top: 8px; }
+.rel-daiky { margin-top: 10px; }
+.rel-daiky-body { max-height: 320px; overflow: auto; }
+.rel-tamthe { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 10px; }
+@media (max-width: 380px) {
+  .tabbar a { font-size: .56rem; padding: 5px 1px 3px; }
 }

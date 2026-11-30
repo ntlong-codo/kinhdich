@@ -7,6 +7,7 @@ const store = {
   byBinary: {},
   lthg: [],
   linhso: [],
+  relation: null,
   texts: null,
   topics: [],
   source: 'chưa nạp',
@@ -217,6 +218,12 @@ export async function loadLthg() {
   if (store.lthg.length) return store.lthg;
   store.lthg = await getJSON('data/lthg.json');
   return store.lthg;
+}
+
+export async function loadRelation() {
+  if (store.relation) return store.relation;
+  store.relation = await getJSON('data/relation.json');
+  return store.relation;
 }
 
 const lineCache = new Map();
