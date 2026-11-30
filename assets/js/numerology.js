@@ -28,22 +28,34 @@ export const METHODS = [
     note: 'Số nét chữ cái cộng thêm 1 cho mỗi dấu thanh chia 8; tổng chia 6.' },
   { key: 'mai-hoa', label: 'Mai Hoa (số + giờ)', group: 'hai-chuoi', kind: 'pair',
     note: 'Ngoại = (số 1 + giờ chi) ÷ 8; Nội = (số 1 + số 2 + giờ chi) ÷ 8; động = tổng ÷ 6.' },
-  { key: 'tach-doi', label: 'Tách đôi dãy ÷ 8', group: 'rieng', kind: 'single',
-    note: 'Chia dãy làm đôi: nửa đầu → Ngoại, nửa sau → Nội (cộng chữ số từng nửa ÷ 8); hào động = tổng cả dãy ÷ 6. Cách luận sim phổ biến.' },
+  { key: 'tach-doi', label: 'C1 · Tách đôi ÷ 8', group: 'rieng', kind: 'single',
+    note: 'Chuẩn 2026 (C1): chặt đôi dãy — nửa đầu (làm tròn xuống) → Ngoại, phần còn lại → Nội, cộng chữ số từng nửa ÷ 8; hào động = tổng chữ số cả dãy ÷ 6.' },
+  { key: 'c2-nua-so', label: 'C2 · Nửa số ÷ 8', group: 'rieng', kind: 'single',
+    note: 'Chuẩn 2026 (C2): chặt đôi dãy — nửa đầu → Nội, nửa sau → Ngoại, lấy nguyên số từng nửa ÷ 8 (dư 0 → 8); hào động = tổng chữ số ÷ 6.' },
+  { key: 'don-384', label: 'C3 · 384 Khổng Minh', group: 'rieng', kind: 'single',
+    note: 'Chuẩn 2026 (C3): nguyên số cả dãy ÷ 384 (dư 0 → 384) tra bảng 384 Khổng Minh được quẻ và hào động.' },
+  { key: 'don-64', label: 'C4 · Cộng dồn ÷ 64', group: 'rieng', kind: 'single',
+    note: 'Bổ sung (C4): nguyên số cả dãy ÷ 64 (dư 0 → 64) thành quẻ; chia 6 lấy hào động.' },
+  { key: 'don-128', label: 'C5 · Cộng dồn ÷ 128', group: 'rieng', kind: 'single',
+    note: 'Bổ sung (C5): nguyên số ÷ 128 rồi gập 65–128 về 1–64; hào động = (dư − 1) ÷ 6 + 1.' },
   { key: 'so-rieng', label: 'Số riêng ÷ 64', group: 'rieng', kind: 'single',
-    note: 'Mỗi chuỗi lấy giá trị chia 64 (0 → 64) thành một quẻ; chia 6 lấy hào động.' },
-  { key: 'don-64', label: 'Cộng dồn ÷ 64', group: 'rieng', kind: 'single',
-    note: 'Tổng giá trị chuỗi chia 64 (0 → 64) thành quẻ; chia 6 lấy hào động.' },
-  { key: 'don-128', label: 'Cộng dồn ÷ 128', group: 'rieng', kind: 'single',
-    note: 'Tổng chia 128: phần dư ÷ 64 cho quẻ, tầng 1/2 cho chu kỳ âm–dương.' },
-  { key: 'don-384', label: 'Cộng dồn ÷ 384', group: 'rieng', kind: 'single',
-    note: 'Tổng chia 384: mỗi quẻ 6 hào, suy ra cả quẻ và hào động.' },
-  { key: 'leibniz', label: 'Leibniz 6 bit', group: 'khac', kind: 'single',
-    note: 'Giá trị đổi sang nhị phân, lấy 6 bit thấp: 1 = hào dương, 0 = hào âm (hào 1 = bit thấp nhất).' },
-  { key: 'ha-lac', label: 'Hà Lạc ÷ 64', group: 'khac', kind: 'single',
-    note: 'Tổng giá trị chia 64 (0 → 64) theo Hà Đồ – Lạc Thư.' },
+    note: 'Mỗi chuỗi lấy nguyên số chia 64 (0 → 64) thành một quẻ; chia 6 lấy hào động. Với một dãy, kết quả trùng C4.' },
+  { key: 'ha-lac', label: 'C6 · Hà Lạc ÷ 64', group: 'khac', kind: 'single',
+    note: 'Chuẩn 2026 (C6): tổng chữ số ÷ 64 (dư 0 → 64) thành quẻ; hào động = tổng ÷ 6.' },
+  { key: 'leibniz', label: 'C7 · Leibniz 6 số cuối', group: 'khac', kind: 'single',
+    note: 'Chuẩn 2026 (C7): 6 số cuối — chẵn 0, lẻ 1 (số thứ 6 từ cuối là hào 1) thành quẻ; hào động = tổng 6 số cuối ÷ 6.' },
+  { key: 'c8-mai-hoa', label: 'C8 · Mai Hoa (chia nửa)', group: 'khac', kind: 'single',
+    note: 'Chuẩn 2026 (C8): chặt đôi dãy (làm tròn) — nửa đầu → Ngoại, nửa sau → Nội, lấy nguyên số từng nửa ÷ 8 (dư 0 → 8); hào động = tổng chữ số ÷ 6.' },
   { key: 'linh-so-80', label: 'Linh số (vòng 80)', group: 'khac', kind: 'single',
     note: 'Lấy 4 số cuối của chuỗi, chia vòng 80 (dư 0 → 80). Số từ 81 trở lên mà rơi vào 1 thì dùng lời linh số 81; linh số 1 chỉ dành cho số 1.' },
+];
+
+// Thứ tự quẻ của bảng 384 Khổng Minh (mỗi quẻ 6 hào, lặp 6 lần liên tiếp).
+const DM384_ORDER = [
+  1, 10, 13, 25, 44, 6, 33, 12, 58, 49, 17, 45, 43, 28, 47, 31,
+  30, 21, 35, 56, 38, 14, 50, 64, 51, 16, 62, 40, 55, 54, 34, 32,
+  57, 9, 61, 37, 59, 53, 20, 42, 29, 48, 5, 60, 39, 8, 3, 63,
+  52, 4, 18, 26, 23, 27, 22, 41, 2, 15, 7, 46, 24, 36, 19, 11,
 ];
 
 export function methodByKey(key) { return METHODS.find((m) => m.key === key) || METHODS[0]; }
@@ -131,7 +143,7 @@ function splitSelf(str) {
   const digits = s.replace(/\D/g, '');
   let a, b;
   if (digits.length >= 2) {
-    const half = Math.ceil(digits.length / 2);
+    const half = Math.max(1, Math.floor(digits.length / 2));
     a = digits.slice(0, half);
     b = digits.slice(half);
   } else {
@@ -153,6 +165,34 @@ function splitSelf(str) {
   const lower = mod8(nB);
   const hex = hexFromTrigrams(lower, upper);
   return { hex, moving: movingOf(hex, mod6(nA + nB)), upper, lower, valueA: nA.toString(), valueB: nB.toString(), a, b };
+}
+
+// Chặt dãy làm đôi theo nguyên số từng nửa (C2 làm tròn xuống, C8 làm tròn).
+function numericHalves(str, roundUp) {
+  const s = String(str);
+  const digits = s.replace(/\D/g, '');
+  let a, b;
+  if (digits.length >= 2) {
+    const half = Math.max(1, roundUp ? Math.round(digits.length / 2) : Math.floor(digits.length / 2));
+    a = digits.slice(0, half);
+    b = digits.slice(half);
+  } else if (digits.length === 1) {
+    a = digits;
+    b = '';
+  } else {
+    const words = s.trim().split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+      const half = roundUp ? Math.ceil(words.length / 2) : Math.floor(words.length / 2);
+      a = words.slice(0, half).join(' ');
+      b = words.slice(half).join(' ');
+    } else {
+      const chars = [...s.trim()];
+      const half = roundUp ? Math.ceil(chars.length / 2) : Math.floor(chars.length / 2);
+      a = chars.slice(0, half).join('');
+      b = chars.slice(half).join('');
+    }
+  }
+  return { a, b, nA: valueOf(a || '0'), nB: valueOf(b || '0') };
 }
 
 // Luận một dãy kiểu sim: tách đôi → Ngoại/Nội, tổng ÷ 6 lấy hào động.
@@ -273,61 +313,129 @@ export function analyze(methodKey, strA, strB, cal) {
           hex: sp.hex,
           moving: sp.moving,
           self: sp,
+          total: String(Number(sp.valueA) + Number(sp.valueB)),
         });
       }
       notes.push('Mỗi chuỗi tách đôi: nửa đầu → Ngoại, nửa sau → Nội; hào động lấy tổng cả dãy chia 6.');
       break;
     }
-    case 'so-rieng':
-    case 'don-64':
-    case 'ha-lac':
-    case 'linh-so-80':
-    case 'don-128':
-    case 'don-384': {
+    case 'c2-nua-so':
+    case 'c8-mai-hoa': {
+      const roundUp = method.key === 'c8-mai-hoa';
       for (const [i, s] of [A, B].entries()) {
         if (!s) continue;
-        const n = method.key === 'don-64' || method.key === 'ha-lac' ? sumOf(s) : valueOf(s);
+        const h = numericHalves(s, roundUp);
+        // C2: nửa đầu → Nội, nửa sau → Ngoại. C8: nửa đầu → Ngoại, nửa sau → Nội.
+        const noi = mod8(roundUp ? h.nB : h.nA);
+        const ngoai = mod8(roundUp ? h.nA : h.nB);
+        const hex = hexFromTrigrams(noi, ngoai);
+        const total = sumOf(s);
+        const line = mod6(total);
+        const pair = roundUp
+          ? `${h.a} ÷ 8 → Ngoại ${ngoai} · ${h.b} ÷ 8 → Nội ${noi}`
+          : `${h.a} ÷ 8 → Nội ${noi} · ${h.b} ÷ 8 → Ngoại ${ngoai}`;
+        sides.push({
+          label: `Chuỗi ${i + 1} → quẻ riêng`,
+          input: s,
+          valueLabel: `${pair} · tổng ${total}`,
+          hex,
+          moving: movingOf(hex, line),
+          total: total.toString(),
+        });
+      }
+      notes.push(roundUp
+        ? 'Nửa đầu → Ngoại, nửa sau → Nội (nguyên số ÷ 8); hào động = tổng chữ số ÷ 6.'
+        : 'Nửa đầu → Nội, nửa sau → Ngoại (nguyên số ÷ 8); hào động = tổng chữ số ÷ 6.');
+      break;
+    }
+    case 'so-rieng':
+    case 'don-64':
+    case 'don-384':
+    case 'don-128':
+    case 'ha-lac':
+    case 'linh-so-80': {
+      for (const [i, s] of [A, B].entries()) {
+        if (!s) continue;
         const label = `Chuỗi ${i + 1}`;
+        if (method.key === 'linh-so-80') {
+          const linhso = linhsoOf(s);
+          sides.push(sideWithHex(label, s, `${linhso.tail ? `đuôi ${linhso.tail} · ` : ''}linh số ${linhso.id}`,
+            null, null, { linhso }));
+          continue;
+        }
+        const n = method.key === 'ha-lac' ? sumOf(s) : valueOf(s);
         if (method.key === 'don-128') {
           const r = Number(n % 128n) || 128;
-          const id = ((r - 1) % 64) + 1;
+          const p = r <= 64 ? r : 128 - r;
           const tier = Math.ceil(r / 64);
-          const hex = getStore().byId[id];
-          sides.push(sideWithHex(label, s, `dư ${r} · tầng ${tier}`, hex, movingOf(hex, mod6(n)),
-            { note: `Tầng ${tier} (${tier === 1 ? 'đoạn đầu chu kỳ' : 'đoạn sau chu kỳ'})` }));
+          const hex = p > 0 ? getStore().byId[p] : null;
+          const line = ((r - 1) % 6) + 1;
+          sides.push(sideWithHex(label, s,
+            hex ? `dư ${r} → quẻ ${p} · tầng ${tier}` : `dư ${r} · không có quẻ (gập về 0)`,
+            hex, movingOf(hex, line),
+            { note: `Tầng ${tier} (${tier === 1 ? 'đoạn đầu chu kỳ' : 'đoạn sau chu kỳ'})`, total: r.toString() }));
         } else if (method.key === 'don-384') {
           const r = Number(n % 384n) || 384;
-          const id = Math.floor((r - 1) / 6) + 1;
+          const id = DM384_ORDER[Math.floor((r - 1) / 6)];
           const line = ((r - 1) % 6) + 1;
           const hex = getStore().byId[id];
-          sides.push(sideWithHex(label, s, `dư ${r} → quẻ ${id}, hào ${line}`, hex, movingOf(hex, line)));
+          sides.push(sideWithHex(label, s, `dư ${r} → quẻ ${id}, hào ${line}`, hex, movingOf(hex, line),
+            { total: r.toString() }));
         } else {
           const id = mod64(n);
           const hex = getStore().byId[id];
-          const linhso = method.key === 'linh-so-80' ? linhsoOf(s) : null;
-          const valueLabel = linhso
-            ? `${linhso.tail ? `đuôi ${linhso.tail} · ` : ''}linh số ${linhso.id}`
-            : `quẻ ${id}`;
-          sides.push(sideWithHex(label, s, valueLabel, hex, movingOf(hex, mod6(n)), { linhso }));
+          sides.push(sideWithHex(label, s, `quẻ ${id}`, hex, movingOf(hex, mod6(n)),
+            { total: n.toString() }));
         }
       }
-      notes.push('Mỗi chuỗi cho một quẻ riêng; hào động lấy từ chính giá trị chuỗi.');
+      notes.push(method.key === 'linh-so-80'
+        ? 'Linh số không dùng để lập quẻ — xem quẻ theo các cách C1–C8.'
+        : 'Mỗi chuỗi cho một quẻ riêng; hào động lấy từ chính giá trị chuỗi.');
       break;
     }
     case 'leibniz': {
       for (const [i, s] of [A, B].entries()) {
         if (!s) continue;
-        const n = valueOf(s);
-        const bits = [];
-        for (let k = 0; k < 6; k++) bits.push(Number((n >> BigInt(k)) & 1n));
-        sides.push({ label: `Chuỗi ${i + 1}`, input: s, valueLabel: `bit ${bits.slice().reverse().join('')}`,
-          hex: hexByBinary(bits.join('')), moving: null, bits: bits.join(''), note: 'Hào 1 = bit thấp nhất' });
+        const digits = String(s).replace(/\D/g, '');
+        let bits, line, label;
+        if (digits) {
+          const last = digits.slice(-6);
+          const padded = last.padStart(6, '0');
+          bits = [...padded].map((d) => Number(BigInt(d) % 2n)).join('');
+          const total = [...last].reduce((a, d) => a + BigInt(d), 0n);
+          line = mod6(total);
+          label = `6 số cuối ${padded} · bit ${bits}`;
+        } else {
+          const n = valueOf(s);
+          bits = Array.from({ length: 6 }, (_, k) => Number((n >> BigInt(k)) & 1n)).join('');
+          line = mod6(n);
+          label = `bit ${bits}`;
+        }
+        const hex = hexByBinary(bits);
+        sides.push({
+          label: `Chuỗi ${i + 1}`, input: s, valueLabel: label, hex,
+          moving: movingOf(hex, line), bits, note: 'Hào 1 = số thứ 6 từ cuối',
+        });
       }
-      notes.push('6 bit thấp của giá trị tạo thành 6 hào.');
+      notes.push('6 số cuối: chẵn = 0, lẻ = 1, số thứ 6 từ cuối là hào 1; hào động = tổng 6 số cuối ÷ 6.');
       break;
     }
     default:
       throw new Error('Phương pháp không hỗ trợ.');
+  }
+
+  if (!main && sides.length === 1 && sides[0].hex) {
+    const side = sides[0];
+    main = {
+      hex: side.hex,
+      moving: side.moving,
+      formula: {
+        upper: side.hex.ngoai,
+        lower: side.hex.noi,
+        line: side.moving ? side.moving.line : null,
+        total: side.total || '',
+      },
+    };
   }
 
   return { method, input: { a: A, b: B }, main, sides, notes, cal };

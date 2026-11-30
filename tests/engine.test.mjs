@@ -153,18 +153,46 @@ test('Mai Hoa cộng giờ chi', () => {
   assert.equal(r.main.formula.lower, 2);
 });
 
-test('Leibniz: 5 → 101000 = Địa Hỏa Minh Di', () => {
+test('C7 Leibniz: 6 số cuối 0336525312 → Cách 49 hào 6', () => {
   const cal = calFor('2026-11-30T08:00:00');
-  const r = analyze('leibniz', '5', '0', cal);
-  assert.equal(r.sides[0].hex.id, 36);
-  assert.equal(r.sides[0].bits, '101000');
+  const r = analyze('leibniz', '0336525312', '', cal);
+  assert.equal(r.sides[0].hex.id, 49);
+  assert.equal(r.sides[0].bits, '101110');
+  assert.equal(r.sides[0].moving.line, 6);
 });
 
-test('÷384: 383 → quẻ 64 hào 5', () => {
+test('C3 ÷384: 383 → Thái 11 hào 5, 384 → Thái 11 hào 6', () => {
   const cal = calFor('2026-11-30T08:00:00');
-  const r = analyze('don-384', '383', '', cal);
-  assert.equal(r.sides[0].hex.id, 64);
-  assert.equal(r.sides[0].moving.line, 5);
+  const a = analyze('don-384', '383', '', cal);
+  assert.equal(a.sides[0].hex.id, 11);
+  assert.equal(a.sides[0].moving.line, 5);
+  const b = analyze('don-384', '384', '', cal);
+  assert.equal(b.sides[0].hex.id, 11);
+  assert.equal(b.sides[0].moving.line, 6);
+});
+
+test('sáu cách chuẩn 2026 khớp dãy mẫu 0336525312', () => {
+  const cal = calFor('2026-11-30T08:00:00');
+  const expected = {
+    'tach-doi': 44, 'c2-nua-so': 46, 'don-384': 11,
+    'ha-lac': 30, leibniz: 49, 'c8-mai-hoa': 20,
+  };
+  for (const [key, id] of Object.entries(expected)) {
+    const r = analyze(key, '0336525312', '', cal);
+    assert.equal(r.sides[0].hex.id, id, key);
+    assert.equal(r.sides[0].moving.line, 6, key);
+    assert.equal(r.main.hex.id, id, `${key} main`);
+  }
+  assert.equal(analyze('don-64', '0336525312', '', cal).sides[0].hex.id, 64);
+  assert.equal(analyze('don-128', '0336525312', '', cal).sides[0].hex, null);
+});
+
+test('C1 tách đôi làm tròn xuống, C8 làm tròn: dãy 9 số khác nhau', () => {
+  const cal = calFor('2026-11-30T08:00:00');
+  const c1 = analyze('tach-doi', '336525312', '', cal).sides[0];
+  const c8 = analyze('c8-mai-hoa', '336525312', '', cal).sides[0];
+  assert.equal(c1.self.a, '3365');
+  assert.equal(c8.valueLabel.includes('33652'), true);
 });
 
 test('linh số: 4 số cuối, vòng 80, số 81 giữ lời 81', () => {

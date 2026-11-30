@@ -5,7 +5,7 @@ import {
   getStore, hexById, hexByBits, searchHex,
 } from './data.js';
 import { calendarInfo } from './calendar.js';
-import { analyze, METHODS, groups, sequenceReading, digitSum } from './numerology.js';
+import { analyze, METHODS, groups, digitSum } from './numerology.js';
 import { elementRelation, flipBits } from './core.js';
 import { APP_VERSION } from './version.js';
 import { buildBoard } from './liuyao.js';
@@ -25,7 +25,7 @@ const state = {
   sodoHexId: 1, sodoMoving: [], sodoDateStr: nowLocalInput(), sodoSeq: 0,
   hexSearch: '', hexActive: null,
   numInput: '', numDateStr: nowLocalInput(), numDone: false,
-  numMoving: null, numAutoLine: null,
+  numMethod: 'tach-doi', numMoving: null, numAutoLine: null,
   booted: false,
 };
 
@@ -256,18 +256,27 @@ async function showHexDetail(id) {
 
 /* ---------- Dãy số ---------- */
 
+const NUM_METHOD_ORDER = ['ha-lac', 'leibniz', 'c8-mai-hoa', 'tach-doi', 'c2-nua-so', 'don-384', 'don-64', 'don-128'];
+
 function numberScreenHTML() {
+  const opts = NUM_METHOD_ORDER.map((key) => {
+    const m = METHODS.find((x) => x.key === key);
+    if (!m) return '';
+    return `<option value="${esc(m.key)}"${m.key === state.numMethod ? ' selected' : ''}>${esc(m.label)}</option>`;
+  }).join('');
   return `${banner()}
     <form id="numForm" class="card" autocomplete="off">
       <div class="card-title"><h2>Nhập dãy số</h2><span class="pill gold">Một chuỗi · hào động</span></div>
       <div class="field"><label for="numInput">Dãy số hoặc chuỗi</label>
         <input type="text" id="numInput" inputmode="numeric" placeholder="Số điện thoại, số xe, mã số…" value="${esc(state.numInput)}"></div>
+      <div class="field"><label for="numMethod">Cách tính</label>
+        <select id="numMethod">${opts}</select></div>
       <div class="field"><label for="numDate">Thời điểm</label>
         <input type="datetime-local" id="numDate" value="${esc(state.numDateStr)}"></div>
       <button class="btn block" type="submit">Luận dãy số</button>
-      <div class="method-note">Tách đôi dãy → quẻ chủ + hào động. Kết quả tô đỏ hào động, có thể đổi hào để xem ngay quẻ biến, quẻ đối ứng và sơ đồ 12 phép.</div>
+      <div class="method-note">Sáu cách chuẩn 2026: C6 Hà Lạc, C7 Leibniz, C8 Mai Hoa, C1 tách đôi, C2 nửa số, C3 384 Khổng Minh. C4 ÷64 và C5 ÷128 là bổ sung. Kết quả tô đỏ hào động, có thể đổi hào để xem ngay quẻ biến và sơ đồ 12 phép.</div>
     </form>
-    <div id="numOut"><div class="card"><p class="muted">Nhập một dãy số để xem quẻ chủ, hào động, quẻ biến và mọi phép đổi quẻ.</p></div></div>`;
+    <div id="numOut"><div class="card"><p class="muted">Nhập một dãy số để xem quẻ chủ, hào động, quẻ biến và đối chiếu tám cách tính.</p></div></div>`;
 }
 
 const NUT = {
@@ -302,7 +311,7 @@ function readingHeroHTML(res, dateStr = '') {
   if (moving) sodoQuery.set('dong', moving.line);
   if (dateStr) sodoQuery.set('date', dateStr);
   return `<div class="card">
-    <div class="card-title"><h3>Quẻ từ dãy số</h3><span class="pill gold">Tách đôi ÷ 8</span></div>
+    <div class="card-title"><h3>Quẻ từ dãy số</h3><span class="pill gold">${esc(res.method.label)}</span></div>
     <div class="hex-main">
       <div>${diagram(hex, moving ? [moving.line] : [])}</div>
       <div class="hex-info">
@@ -396,14 +405,17 @@ async function runNumbers(opts = {}) {
   state.numDateStr = $('#numDate').value || state.numDateStr;
   state.numDone = true;
   const cal = calendarInfo(dateFromInput(state.numDateStr));
-  const list = METHODS.filter((m) => m.kind === 'single').map((m) => {
+  const methodKey = $('#numMethod')?.value || state.numMethod;
+  state.numMethod = methodKey;
+  const list = METHODS.filter((m) => m.kind === 'single' && m.key !== 'so-rieng').map((m) => {
     try { return { m, r: analyze(m.key, s, '', cal) }; } catch (err) { return { m, error: err.message }; }
   });
   const rows = list.map(({ m, r, error }) => {
     if (error) return `<tr><td>${esc(m.label)}</td><td colspan="4" class="muted">${esc(error)}</td></tr>`;
     const side = r.sides[0];
     if (!side) return '';
-    return `<tr>
+    const picked = m.key === methodKey ? ' class="picked"' : '';
+    return `<tr${picked}>
       <td style="text-align:left">${esc(m.label)}<span class="mini">${esc(m.key)}</span></td>
       <td style="text-align:left">${side.hex ? `${esc(shortNameOf(side.hex))}<span class="mini">Quẻ ${side.hex.id}</span>` : '—'}</td>
       <td>${side.moving ? side.moving.line : '—'}</td>
@@ -412,16 +424,17 @@ async function runNumbers(opts = {}) {
     </tr>`;
   }).join('');
 
-  const quick = sequenceReading(s, cal);
-  state.numAutoLine = quick.main.moving ? quick.main.moving.line : null;
-  if (state.numMoving) applyMovingOverride(quick, state.numMoving);
+  const quick = analyze(methodKey, s, '', cal);
+  const hasMain = quick.main && quick.main.hex;
+  state.numAutoLine = hasMain && quick.main.moving ? quick.main.moving.line : null;
+  if (hasMain && state.numMoving) applyMovingOverride(quick, state.numMoving);
   await ensureTopics();
   const topics = getStore().topics;
-  const detail = analysisHTML(quick, { topics, topicIndex: -1, methodLabel: 'Tách đôi ÷ 8' });
+  const detail = analysisHTML(quick, { topics, topicIndex: -1, methodLabel: quick.method.label });
 
-  $('#numOut').innerHTML = `${readingHeroHTML(quick, state.numDateStr)}
+  $('#numOut').innerHTML = `${hasMain ? `${readingHeroHTML(quick, state.numDateStr)}
     ${numTransformHTML(quick, state.numDateStr)}
-    ${lineCompareHTML(quick.main.hex, quick.main.moving ? [quick.main.moving.line] : [], cal)}
+    ${lineCompareHTML(quick.main.hex, quick.main.moving ? [quick.main.moving.line] : [], cal)}` : `<div class="card"><div class="banner">Cách ${esc(quick.method.label)} không cho ra quẻ với dãy này (dư gập về 0). Chọn cách khác để xem quẻ chủ và hào động.</div></div>`}
     <details class="reading-details">
       <summary>Luận giải đầy đủ — hào động, quẻ biến, chủ đề, hào từ</summary>
       <div class="body analysis-embed">${detail}</div>
@@ -435,7 +448,7 @@ async function runNumbers(opts = {}) {
           <tbody>${rows}</tbody>
         </table>
       </div>
-      <div class="note">Cùng một dãy, các phép khác nhau cho quẻ khác nhau — dùng để đối chiếu, không thay thế phép đã chọn trong Hai dãy.</div>
+      <div class="note">Dòng tô sáng là cách đang chọn. Các cách khác chỉ để đối chiếu; linh số đứng riêng, không lập quẻ. “Số riêng ÷ 64” trùng C4 với một dãy nên không lặp ở bảng này.</div>
     </div>`;
 }
 
@@ -455,16 +468,23 @@ function docHTML() {
       <li>Mỗi phép (cộng dãy, chia trực tiếp, Pythagore, độ dài, nét chữ, Mai Hoa) cho một cặp số dư 1–8 và hào động 1–6.</li>
       <li>Quy ước quái: 1 Càn, 2 Đoài, 3 Ly, 4 Chấn, 5 Tốn, 6 Khảm, 7 Cấn, 8 Khôn.</li>
     </ul>
-    <h3>2. Một chuỗi → nhiều quẻ</h3>
+    <h3>2. Một chuỗi → quẻ (sáu cách chuẩn 2026)</h3>
+    <p class="muted">Sáu cách dưới đây lấy đúng công thức tab đầu workbook 2026 (C6, C7, C8, C1, C2, C3); kết quả đã đối chiếu với dãy mẫu 0336525312.</p>
     <ul>
-      <li><strong>Tách đôi dãy (luận sim):</strong> nửa đầu → Ngoại, nửa sau → Nội (cộng chữ số từng nửa chia 8); hào động = tổng cả dãy chia 6.</li>
+      <li><strong>C1 · Tách đôi ÷ 8:</strong> chặt dãy làm đôi (nửa đầu làm tròn xuống) — nửa đầu → Ngoại, phần còn lại → Nội, cộng chữ số từng nửa ÷ 8; hào động = tổng chữ số cả dãy ÷ 6. (Dãy mẫu: Cấu 44, hào 6.)</li>
+      <li><strong>C2 · Nửa số ÷ 8:</strong> nửa đầu → Nội, nửa sau → Ngoại, lấy nguyên số từng nửa ÷ 8 (dư 0 → 8); hào động = tổng chữ số ÷ 6. (Thăng 46, hào 6.)</li>
+      <li><strong>C3 · 384 Khổng Minh:</strong> nguyên số cả dãy ÷ 384 (dư 0 → 384) tra bảng 384 quẻ Khổng Minh — đồng thời ra quẻ và hào động. (Thái 11, hào 6.)</li>
+      <li><strong>C4 · Cộng dồn ÷ 64:</strong> nguyên số ÷ 64 (dư 0 → 64) thành quẻ; chia 6 lấy hào động. (Vị Tế 64.)</li>
+      <li><strong>C5 · Cộng dồn ÷ 128:</strong> nguyên số ÷ 128 rồi gập 65–128 về 1–64; hào động = (dư − 1) ÷ 6 + 1. (Dãy mẫu dư 128 — bảng gốc báo không có quẻ.)</li>
+      <li><strong>C6 · Hà Lạc ÷ 64:</strong> tổng chữ số ÷ 64 (dư 0 → 64) thành quẻ; hào động = tổng ÷ 6. (Ly 30, hào 6.)</li>
+      <li><strong>C7 · Leibniz 6 số cuối:</strong> sáu số cuối, chẵn = 0 / lẻ = 1 (số thứ 6 từ cuối là hào 1) thành quẻ; hào động = tổng 6 số cuối ÷ 6. (Cách 49, hào 6.)</li>
+      <li><strong>C8 · Mai Hoa (chia nửa):</strong> chặt đôi làm tròn — nửa đầu → Ngoại, nửa sau → Nội, nguyên số từng nửa ÷ 8 (dư 0 → 8); hào động = tổng chữ số ÷ 6. (Quan 20, hào 6.)</li>
+    </ul>
+    <h3>2b. Ngũ hành dãy &amp; linh số</h3>
+    <ul>
       <li><strong>Ngũ hành dãy:</strong> số nút (tổng chữ số rút gọn 1–9) chiếu Lạc Thư — 1 Khảm Thủy, 2 Khôn Thổ, 3 Chấn Mộc, 4 Tốn Mộc, 5 Trung cung Thổ, 6 Càn Kim, 7 Đoài Kim, 8 Cấn Thổ, 9 Ly Hỏa.</li>
-      <li><strong>Chia 64:</strong> giá trị dãy ÷ 64 (dư 0 → 64).</li>
-      <li><strong>Chia 128:</strong> dư ÷ 64 cho quẻ, tầng 1/2 cho nửa chu kỳ.</li>
-      <li><strong>Chia 384:</strong> dư ÷ 6 xác định quẻ và hào (64 quẻ × 6 hào).</li>
-      <li><strong>Leibniz:</strong> 6 bit thấp của giá trị, hào 1 là bit thấp nhất.</li>
-      <li><strong>Hà Lạc:</strong> tổng giá trị ÷ 64.</li>
-      <li><strong>Linh số (vòng 80):</strong> lấy 4 số cuối của dãy, chia vòng 80 (dư 0 → 80). Dãy từ 81 trở lên rơi vào 1 thì tra lời linh số 81 — linh số 1 chỉ dành riêng cho số 1.</li>
+      <li><strong>Linh số (vòng 80):</strong> lấy 4 số cuối của dãy, chia vòng 80 (dư 0 → 80). Dãy từ 81 trở lên rơi vào 1 thì tra lời linh số 81 — linh số 1 chỉ dành riêng cho số 1. Linh số đứng riêng, không dùng để lập quẻ.</li>
+      <li><strong>Trùng lặp:</strong> “Số riêng ÷ 64” với một dãy cho cùng kết quả C4 nên đã ẩn khỏi bảng đối chiếu; trước đây C4 và C6 cùng dùng tổng chữ số, nay C4 dùng nguyên số, C6 vẫn dùng tổng chữ số.</li>
     </ul>
     <h3>3. Lục Hào</h3>
     <ul>
@@ -608,6 +628,12 @@ function onChange(e) {
     state.method = t.value;
     const m = METHODS.find((x) => x.key === state.method);
     $('#methodNote').textContent = m ? m.note : '';
+  } else if (t.id === 'numMethod') {
+    state.numMethod = t.value;
+    if (state.numDone) {
+      state.numMoving = null;
+      runNumbers();
+    }
   } else if (t.id === 'topicSel') {
     state.topicIndex = Number(t.value);
     const topic = getStore().topics[state.topicIndex];

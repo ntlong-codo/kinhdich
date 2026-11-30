@@ -249,6 +249,7 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .pill.blue { color: var(--t-blue); border-color: rgba(91, 140, 255, .45); background: rgba(91, 140, 255, .08); }
 .pill.purple { color: var(--t-purple); border-color: rgba(176, 124, 255, .45); background: rgba(176, 124, 255, .08); }
 .pill.cyan { color: var(--t-cyan); border-color: rgba(43, 196, 200, .4); background: rgba(43, 196, 200, .07); }
+.card-title .pill { white-space: normal; overflow-wrap: anywhere; }
 
 .meta-list { display: grid; grid-template-columns: 1fr; gap: 4px 14px; margin: 8px 0 0; font-size: .82rem; }
 @media (min-width: 620px) { .meta-list { grid-template-columns: 1fr 1fr; } }
@@ -288,6 +289,8 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 table.num-table td:first-child, table.num-table th:first-child { text-align: left; }
 table.num-table td { font-size: .74rem; }
 table.num-table th { font-size: .66rem; }
+table.num-table tr.picked td { background: rgba(163, 116, 26, .10); }
+table.num-table tr.picked td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 table.board { width: 100%; border-collapse: collapse; font-size: .78rem; min-width: 620px; }
 table.board th {
   font-weight: 500; color: var(--muted); font-size: .68rem; text-align: center;
