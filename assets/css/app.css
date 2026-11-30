@@ -274,6 +274,14 @@ select { appearance: none; background-image: linear-gradient(45deg, transparent 
 .warn { border-left-color: var(--red); color: var(--t-red); }
 .verdict { font-family: var(--serif); font-size: 1.02rem; color: var(--gold-soft); }
 
+.linhso-box { margin-top: 10px; border-left: 2px solid rgba(212, 162, 76, .5); padding-left: 10px; }
+.linhso-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.linhso-head .pill { margin: 0; }
+.linhso-line { margin-top: 4px; font-size: .85rem; color: var(--text); }
+.linhso-more { margin: 8px 0 0; padding: 8px 10px; background: var(--surface2); }
+.linhso-more summary { font-size: .8rem; }
+.linhso-more .body { margin-top: 6px; font-size: .84rem; color: var(--text-soft); }
+
 /* ----- Bàn lục hào ----- */
 .board-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .scroll-x { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }

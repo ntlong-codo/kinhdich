@@ -42,10 +42,8 @@ export const METHODS = [
     note: 'Giá trị đổi sang nhị phân, lấy 6 bit thấp: 1 = hào dương, 0 = hào âm (hào 1 = bit thấp nhất).' },
   { key: 'ha-lac', label: 'Hà Lạc ÷ 64', group: 'khac', kind: 'single',
     note: 'Tổng giá trị chia 64 (0 → 64) theo Hà Đồ – Lạc Thư.' },
-  { key: 'linh-so-80', label: 'Linh số 80', group: 'khac', kind: 'single',
-    note: 'Giá trị chia 80 (0 → 80), tra bảng 80 linh số.' },
-  { key: 'linh-so-81', label: 'Linh số 81', group: 'khac', kind: 'single',
-    note: 'Giá trị chia 81 (0 → 81), tra bảng 81 linh số.' },
+  { key: 'linh-so-80', label: 'Linh số (vòng 80)', group: 'khac', kind: 'single',
+    note: 'Lấy 4 số cuối của chuỗi, chia vòng 80 (dư 0 → 80). Số từ 81 trở lên mà rơi vào 1 thì dùng lời linh số 81; linh số 1 chỉ dành cho số 1.' },
 ];
 
 export function methodByKey(key) { return METHODS.find((m) => m.key === key) || METHODS[0]; }
@@ -112,7 +110,6 @@ export function strokes(s, withTone) {
 const mod8 = (n) => { const r = Number(n % 8n); return r === 0 ? 8 : r; };
 const mod6 = (n) => { const r = Number(n % 6n); return r === 0 ? 6 : r; };
 const mod64 = (n) => { const r = Number(n % 64n); return r === 0 ? 64 : r; };
-const modN = (n, m) => { const r = Number(n % BigInt(m)); return r === 0 ? m : r; };
 
 export function hexFromTrigrams(noi, ngoai) {
   return hexByBinary(TRIGRAMS[noi].bits + TRIGRAMS[ngoai].bits);
@@ -185,11 +182,22 @@ export function sequenceReading(str, cal) {
   };
 }
 
-function linhsoOf(value, modulus) {
+// Linh số 81: lấy 4 số cuối, vòng lặp 80 (dư 0 → 80). Số từ 81 trở lên mà rơi
+// vào 1 thì dùng lời số 81, vì linh số 1 chỉ dành riêng cho số 1.
+function linhsoIndex(input) {
+  const digits = String(input).replace(/\D/g, '');
+  const tail = digits ? digits.slice(-4) : '';
+  const n = tail ? BigInt(tail) : letterSum(input);
+  const r = Number(((n - 1n) % 80n + 80n) % 80n) + 1;
+  return { id: r === 1 && n > 1n ? 81 : r, tail };
+}
+
+function linhsoOf(input) {
+  const { id, tail } = linhsoIndex(input);
   const list = getStore().linhso;
-  const id = modN(value, modulus);
-  if (!list || !list.length) return { id, name: `Số ${id}`, grade: '', meaning: 'Chưa nạp bảng linh số.' };
-  return list.find((x) => Number(x.id) === id) || { id, name: `Số ${id}`, grade: '', meaning: '' };
+  const base = { id, tail, name: `Số ${id}`, grade: '', meaning: '', poem: '' };
+  if (!list || !list.length) return { ...base, meaning: 'Chưa nạp bảng linh số.' };
+  return { ...base, ...(list.find((x) => Number(x.id) === id) || {}) };
 }
 
 function sideWithHex(label, input, valueLabel, hex, moving, extra = {}) {
@@ -274,7 +282,6 @@ export function analyze(methodKey, strA, strB, cal) {
     case 'don-64':
     case 'ha-lac':
     case 'linh-so-80':
-    case 'linh-so-81':
     case 'don-128':
     case 'don-384': {
       for (const [i, s] of [A, B].entries()) {
@@ -297,9 +304,11 @@ export function analyze(methodKey, strA, strB, cal) {
         } else {
           const id = mod64(n);
           const hex = getStore().byId[id];
-          const modulus = method.key === 'linh-so-80' ? 80 : method.key === 'linh-so-81' ? 81 : 64;
-          const linhso = method.key.startsWith('linh-so') ? linhsoOf(n, modulus) : null;
-          sides.push(sideWithHex(label, s, linhso ? `số ${linhso.id}` : `quẻ ${id}`, hex, movingOf(hex, mod6(n)), { linhso }));
+          const linhso = method.key === 'linh-so-80' ? linhsoOf(s) : null;
+          const valueLabel = linhso
+            ? `${linhso.tail ? `đuôi ${linhso.tail} · ` : ''}linh số ${linhso.id}`
+            : `quẻ ${id}`;
+          sides.push(sideWithHex(label, s, valueLabel, hex, movingOf(hex, mod6(n)), { linhso }));
         }
       }
       notes.push('Mỗi chuỗi cho một quẻ riêng; hào động lấy từ chính giá trị chuỗi.');

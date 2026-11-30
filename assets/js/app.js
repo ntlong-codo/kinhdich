@@ -464,7 +464,7 @@ function docHTML() {
       <li><strong>Chia 384:</strong> dư ÷ 6 xác định quẻ và hào (64 quẻ × 6 hào).</li>
       <li><strong>Leibniz:</strong> 6 bit thấp của giá trị, hào 1 là bit thấp nhất.</li>
       <li><strong>Hà Lạc:</strong> tổng giá trị ÷ 64.</li>
-      <li><strong>Linh số 80/81:</strong> giá trị ÷ 80 hoặc ÷ 81, tra bảng linh số.</li>
+      <li><strong>Linh số (vòng 80):</strong> lấy 4 số cuối của dãy, chia vòng 80 (dư 0 → 80). Dãy từ 81 trở lên rơi vào 1 thì tra lời linh số 81 — linh số 1 chỉ dành riêng cho số 1.</li>
     </ul>
     <h3>3. Lục Hào</h3>
     <ul>

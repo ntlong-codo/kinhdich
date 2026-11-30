@@ -1,6 +1,6 @@
 # Kinh Dịch 2027
 
-**Phiên bản:** v2027.5.2 · [GitHub Releases](../../releases)
+**Phiên bản:** v2027.5.3 · [GitHub Releases](../../releases)
 
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
@@ -10,6 +10,7 @@ Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook
 - **Sơ đồ quẻ**: mỗi nút đều vẽ hình quẻ — quẻ chủ, quẻ biến, đối ứng (đổi Nội/Ngoại), gương, tổng, **Complement (đảo cả sáu hào), Hỗ, Anti** và **6 phép chu kỳ Evolution +32 → CycleNext +1** của `DM64`; mỗi nút kèm số hào khác và quan hệ ngũ hành, luận hào động theo 7 quy tắc Chu Hy.
 - Lịch âm, can chi ngày/tháng/năm/giờ, tiết khí (múi giờ 7).
 - 384 hào từ, kèm đại ý, dự báo, lời khuyên, nguyên văn · Tượng viết, Hán-Việt · Dịch · Giảng (cột F–J của `DM384`), 43 chủ đề luận giải, 81 linh số, 60 hoa giáp.
+- **Linh số**: lấy 4 số cuối của dãy, chia vòng 80 (dư 0 → 80); dãy từ 81 trở lên rơi vào 1 thì dùng lời linh số 81 — linh số 1 chỉ dành riêng cho số 1. Khối kết quả hiện lời ngắn (tên, thơ) trên cùng; phần luận dài nằm sau nút **Mở nội dung luận**.
 
 Không cần build, không thư viện ngoài. Chạy được cả trên GitHub Pages, máy local, và nối trực tiếp Sheet 2027 qua Apps Script.
 

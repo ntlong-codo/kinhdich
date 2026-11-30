@@ -167,13 +167,21 @@ test('÷384: 383 → quẻ 64 hào 5', () => {
   assert.equal(r.sides[0].moving.line, 5);
 });
 
-test('linh số 80/81 tra bảng', () => {
+test('linh số: 4 số cuối, vòng 80, số 81 giữ lời 81', () => {
   const cal = calFor('2026-11-30T08:00:00');
-  const r80 = analyze('linh-so-80', '80', '', cal);
-  assert.equal(r80.sides[0].linhso.id, 80);
-  const r81 = analyze('linh-so-81', '81', '', cal);
-  assert.equal(r81.sides[0].linhso.id, 81);
-  assert.ok(r81.sides[0].linhso.meaning.length > 0);
+  const id = (s) => analyze('linh-so-80', s, '', cal).sides[0].linhso.id;
+  assert.equal(id('1'), 1);
+  assert.equal(id('13'), 13);
+  assert.equal(id('80'), 80);
+  assert.equal(id('81'), 81);
+  assert.equal(id('82'), 2);
+  assert.equal(id('161'), 81);
+  assert.equal(id('4320'), 80);
+  assert.equal(id('0000'), 80);
+  assert.equal(id('0987654321'), 81);
+  const r = analyze('linh-so-80', '0987654321', '', cal);
+  assert.equal(r.sides[0].linhso.tail, '4321');
+  assert.ok(r.sides[0].linhso.meaning.length > 0);
 });
 
 test('so sánh hai quẻ không lỗi và có verdict', () => {

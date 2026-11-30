@@ -80,16 +80,16 @@ function sideCard(side) {
         ${side.self ? `<div class="sub" style="margin-top:6px">Quẻ riêng: ${esc(shortName(side.self.hex))}${side.self.moving ? ` · động ${side.self.moving.line}` : ''}</div>` : ''}
       </div>
     </div>
-    ${side.linhso ? linhsoHTML(side.linhso, true) : ''}
+    ${side.linhso ? linhsoHTML(side.linhso) : ''}
   </div>`;
 }
 
-export function linhsoHTML(ls, compact = false) {
+export function linhsoHTML(ls) {
   if (!ls) return '';
-  return `<div class="note" style="margin-top:10px">
-    <div><span class="pill gold">Linh số ${esc(ls.id)}</span> <span class="grade">${esc(ls.grade || '')}</span></div>
-    <div style="margin-top:4px"><strong>${esc(ls.name || '')}</strong>${ls.poem ? ` — ${esc(ls.poem)}` : ''}</div>
-    ${compact ? '' : `<div class="small" style="margin-top:4px;color:var(--text-soft)">${nl2br(ls.meaning || '')}</div>`}
+  return `<div class="linhso-box">
+    <div class="linhso-head"><span class="pill gold">Linh số ${esc(ls.id)}</span> <span class="grade">${esc(ls.grade || '')}</span></div>
+    <div class="linhso-line"><strong>${esc(ls.name || '')}</strong>${ls.poem ? ` — ${esc(ls.poem)}` : ''}</div>
+    ${ls.meaning ? `<details class="linhso-more"><summary>Mở nội dung luận</summary><div class="body">${nl2br(ls.meaning)}</div></details>` : ''}
   </div>`;
 }
 
