@@ -6,6 +6,7 @@ import {
 } from './data.js';
 import { calendarInfo } from './calendar.js';
 import { analyze, METHODS, groups, digitSum } from './numerology.js';
+import { analyzeV2, V2_METHODS, v2Availability, digitsOf } from './numerology2.js';
 import { elementRelation, flipBits } from './core.js';
 import { APP_VERSION } from './version.js';
 import { buildBoard } from './liuyao.js';
@@ -28,6 +29,7 @@ const state = {
   numInput: '', numDateStr: nowLocalInput(), numDone: false,
   numMethod: 'tach-doi', numMoving: null, numAutoLine: null,
   numHexId: 0, numLine: null, numYong: 'Thế',
+  numMode: 'sim', numV2Done: false, numV2TimeOn: true, numV2Method: 'mai-hoa-hai-so',
   booted: false,
 };
 
@@ -261,8 +263,25 @@ async function showHexDetail(id) {
 const NUM_METHOD_ORDER = ['ha-lac', 'leibniz', 'c8-mai-hoa', 'tach-doi', 'c2-nua-so', 'don-384', 'don-64', 'don-128'];
 
 function numberScreenHTML() {
+  const v2 = state.numMode === 'chuan';
   return `${banner()}
-    <form id="numForm" class="card" autocomplete="off">
+    <div class="card num-mode">
+      <div class="chips num-mode-chips">
+        <button type="button" class="chip${v2 ? '' : ' active'}" data-action="num-mode" data-mode="sim">Sim 2026 · C1–C8</button>
+        <button type="button" class="chip${v2 ? ' active' : ''}" data-action="num-mode" data-mode="chuan">Chuẩn v2 · Mai Hoa</button>
+      </div>
+      <div class="method-note">${v2
+        ? 'Bản chuẩn lập quẻ chỉ từ dãy số — không gieo quẻ, không ngẫu nhiên. Thời điểm là tùy chọn: bật để cộng giờ chi vào hào động (và mở phép một số), tắt để chỉ dùng dãy.'
+        : 'Bản sim 2026 giữ nguyên tám cách C1–C8. Bản chuẩn v2 nằm kế bên, dùng Mai Hoa báo số và nhị phân Phục Hy.'}</div>
+    </div>
+    ${v2 ? numV2FormHTML() : numSimFormHTML()}
+    <div id="numOut"><div class="card"><p class="muted">${v2
+      ? 'Nhập dãy số để xem kết quả ba phép chuẩn; chạm một phép để đọc bốn quẻ, hào động, dụng thần và sơ đồ ma trận.'
+      : 'Nhập một dãy số để xem kết quả của cả tám cách tính; chạm vào một cách để xem chi tiết.'}</p></div></div>`;
+}
+
+function numSimFormHTML() {
+  return `<form id="numForm" class="card" autocomplete="off">
       <div class="card-title"><h2>Nhập dãy số</h2><span class="pill gold">Một chuỗi · hào động</span></div>
       <div class="field"><label for="numInput">Dãy số hoặc chuỗi</label>
         <input type="text" id="numInput" inputmode="numeric" placeholder="Số điện thoại, số xe, mã số…" value="${esc(state.numInput)}"></div>
@@ -270,8 +289,24 @@ function numberScreenHTML() {
         <input type="datetime-local" id="numDate" value="${esc(state.numDateStr)}"></div>
       <button class="btn block" type="submit">Luận dãy số</button>
       <div class="method-note">Kết quả của cả tám cách hiện cùng lúc; chạm vào cách muốn xem để mở quẻ chủ, hào động, quẻ biến. Sáu cách chuẩn 2026 là C6 Hà Lạc, C7 Leibniz, C8 Mai Hoa, C1 tách đôi, C2 nửa số, C3 384 Khổng Minh; C4 ÷64 và C5 ÷128 là bổ sung.</div>
-    </form>
-    <div id="numOut"><div class="card"><p class="muted">Nhập một dãy số để xem kết quả của cả tám cách tính; chạm vào một cách để xem chi tiết.</p></div></div>`;
+    </form>`;
+}
+
+function numV2FormHTML() {
+  return `<form id="numForm" class="card" autocomplete="off">
+      <div class="card-title"><h2>Dãy số chuẩn v2</h2><span class="pill gold">Mai Hoa</span></div>
+      <div class="field"><label for="numInput">Dãy số</label>
+        <input type="text" id="numInput" inputmode="numeric" placeholder="Số điện thoại, số xe, mã số…" value="${esc(state.numInput)}"></div>
+      <div class="field">
+        <label class="v2-time-toggle"><input type="checkbox" id="v2TimeOn"${state.numV2TimeOn ? ' checked' : ''}> Dùng thời điểm cho hào động</label>
+        <div class="method-note">Bật khi muốn cộng giờ chi như Mai Hoa cổ điển; tắt để hào động chỉ tính từ dãy số.</div>
+      </div>
+      ${state.numV2TimeOn ? `<div class="field"><label for="numDate">Thời điểm (giờ chi)</label>
+        <div class="row"><input type="datetime-local" id="numDate" value="${esc(state.numDateStr)}">
+        <button type="button" class="btn ghost small auto" id="numV2Now">Bây giờ</button></div></div>` : ''}
+      <button class="btn block" type="submit">Luận dãy số v2</button>
+      <div class="method-note">Ba phép: Mai Hoa hai nửa, Mai Hoa một số (cần giờ), Nhị phân Phục Hy. Không dùng đồng xu, cỏ thi hay ngẫu nhiên.</div>
+    </form>`;
 }
 
 const NUT = {
@@ -347,11 +382,12 @@ function applyMovingOverride(res, line) {
   if (res.sides && res.sides[0]) res.sides[0].moving = res.main.moving;
 }
 
-function numTransformHTML(res, dateStr) {
+function numTransformHTML(res, dateStr, opts = {}) {
   const hex = res.main.hex;
   const moving = res.main.moving;
   const line = moving ? moving.line : null;
   const autoLine = state.numAutoLine;
+  const showChips = opts.chips !== false;
   const rels = relationTargets(hex, line ? [line] : []);
   const keys = ['bian', 'opposite', 'mirror', 'reverse', 'complement', 'nuclear'];
   const nodes = keys.map((k) => rels.find((r) => r.key === k)).filter((r) => r && r.target);
@@ -385,10 +421,10 @@ function numTransformHTML(res, dateStr) {
   }).join('');
   return `<div class="card num-map">
     <div class="card-title"><h3>Biến đổi &amp; ảnh hưởng</h3><span class="pill red">${line ? `Động hào ${line}` : 'Quẻ tĩnh'}</span></div>
-    <div class="chips num-line-chips"><span class="muted small">Hào động</span>${chips}</div>
+    <div class="chips num-line-chips"><span class="muted small">Hào động</span>${showChips ? chips : `<span class="pill">${line ? `Công thức chọn hào ${line}` : 'Quẻ tĩnh'}</span>`}</div>
     <div class="num-map-grid">${nodeHTML}</div>
     <a class="btn block" href="${href(hex.id)}">Xem sơ đồ đầy đủ · 12 phép</a>
-    <div class="method-note">Chạm một ô để mở sơ đồ quẻ đó (giữ hào động và ngày). Đổi hào 1–6 để so quẻ biến tức thì.</div>
+    <div class="method-note">Chạm một ô để mở sơ đồ quẻ đó (giữ hào động và ngày). ${showChips ? 'Đổi hào 1–6 để so quẻ biến tức thì.' : 'Hào động do phép chuẩn quyết định; muốn đổi hào, dùng bản sim.'}</div>
   </div>`;
 }
 
@@ -593,6 +629,88 @@ async function runNumbers(opts = {}) {
   $('#numOut').innerHTML = out.join('');
 }
 
+/* ---------- Dãy số chuẩn v2 ---------- */
+
+function numV2WaysHTML(items, activeKey) {
+  return items.map(({ m, av, res, err }) => {
+    const active = m.key === activeKey;
+    const ok = !!res;
+    const meta = ok
+      ? `Quẻ ${res.main.hex.id} · động ${res.main.moving.line}${res.main.moving.bian ? ` → ${shortNameOf(res.main.moving.bian)}` : ''}`
+      : (err || av.reason || 'Không lập quẻ');
+    return `<button type="button" class="num-way${active ? ' active' : ''}${ok ? '' : ' empty'}" data-action="numv2-way" data-key="${esc(m.key)}" aria-pressed="${active}"${ok ? '' : ' aria-disabled="true"'}>
+      <span class="k">${esc(m.label)}</span>
+      <span class="q">${ok ? esc(shortNameOf(res.main.hex)) : '—'}</span>
+      <span class="meta">${esc(meta)}</span></button>`;
+  }).join('');
+}
+
+let numV2Run = 0;
+async function runNumbersV2() {
+  const runId = ++numV2Run;
+  const s = $('#numInput').value.trim();
+  if (!s) { toast('Nhập một dãy số.'); return; }
+  if (!digitsOf(s)) { toast('Bản chuẩn v2 chỉ nhận dãy số.'); return; }
+  state.numInput = s;
+  const timeEl = $('#v2TimeOn');
+  state.numV2TimeOn = timeEl ? timeEl.checked : state.numV2TimeOn;
+  const dateEl = $('#numDate');
+  if (dateEl && state.numV2TimeOn) state.numDateStr = dateEl.value || state.numDateStr;
+  state.numV2Done = true;
+  const cal = calendarInfo(dateFromInput(state.numDateStr));
+  await Promise.all([ensureTopics(), ensureLinhso()]);
+  if (runId !== numV2Run || state.numMode !== 'chuan' || !$('#numOut')) return;
+
+  const items = V2_METHODS.map((m) => {
+    const av = v2Availability(m.key, s, state.numV2TimeOn);
+    if (!av.ok) return { m, av, res: null, err: '' };
+    try {
+      return { m, av, res: analyzeV2(m.key, s, { cal, useTime: state.numV2TimeOn }), err: '' };
+    } catch (err) {
+      return { m, av, res: null, err: err.message };
+    }
+  });
+  const usable = items.filter((x) => x.res);
+  if (!usable.some((x) => x.m.key === state.numV2Method)) {
+    state.numV2Method = usable.length ? usable[0].m.key : null;
+  }
+  const quick = (usable.find((x) => x.m.key === state.numV2Method) || {}).res || null;
+  const linh = analyze('linh-so-80', s, '', cal).sides[0]?.linhso;
+  const topics = getStore().topics;
+
+  if (quick) {
+    state.numHexId = quick.main.hex.id;
+    state.numLine = quick.main.moving ? quick.main.moving.line : null;
+  }
+
+  const out = [`<div class="card">
+      <div class="card-title"><h3>Kết quả chuẩn v2</h3><span class="pill">${esc(s)}</span></div>
+      ${calendarPills(cal)}
+      <div class="method-note">${state.numV2TimeOn
+        ? 'Có cộng giờ chi vào hào động (Mai Hoa cổ điển); phép nhị phân không dùng giờ.'
+        : 'Không dùng thời điểm — hào động chỉ tính từ dãy số.'}</div>
+      ${linh ? `<div style="margin-top:12px">${linhsoHTML(linh)}</div>` : ''}
+      <div class="num-ways">${numV2WaysHTML(items, state.numV2Method)}</div>
+      <div class="method-note">Linh số đứng riêng. Chạm một phép để đọc bốn quẻ cần đọc, hào động, dụng thần và sơ đồ ma trận bên dưới.</div>
+    </div>`];
+
+  if (quick) {
+    out.push(numReadingHTML(quick.main));
+    out.push(numYongCardHTML(quick.main.hex, state.numLine, cal));
+    out.push(numMatrixHTML(quick.main.hex, state.numLine));
+    out.push(readingHeroHTML(quick, state.numDateStr));
+    out.push(numTransformHTML(quick, state.numDateStr, { chips: false }));
+    out.push(lineCompareHTML(quick.main.hex, state.numLine ? [state.numLine] : [], cal));
+    out.push(`<details class="reading-details">
+      <summary>Luận giải đầy đủ — hào động, quẻ biến, chủ đề, hào từ</summary>
+      <div class="body analysis-embed">${analysisHTML(quick, { topics, topicIndex: -1, methodLabel: quick.method.label })}</div>
+    </details>`);
+  } else {
+    out.push('<div class="card"><div class="banner">Không phép chuẩn nào lập được quẻ với dãy này.</div></div>');
+  }
+  $('#numOut').innerHTML = out.join('');
+}
+
 function shortNameOf(h) {
   return (h.brief && h.brief.short) || h.name.replace(/^\s*\d+\.\s*Quẻ\s*/, '');
 }
@@ -627,6 +745,13 @@ function docHTML() {
       <li><strong>Ngũ hành dãy:</strong> số nút (tổng chữ số rút gọn 1–9) chiếu Lạc Thư — 1 Khảm Thủy, 2 Khôn Thổ, 3 Chấn Mộc, 4 Tốn Mộc, 5 Trung cung Thổ, 6 Càn Kim, 7 Đoài Kim, 8 Cấn Thổ, 9 Ly Hỏa.</li>
       <li><strong>Linh số (vòng 80):</strong> lấy 4 số cuối của dãy, chia vòng 80 (dư 0 → 80). Dãy từ 81 trở lên rơi vào 1 thì tra lời linh số 81 — linh số 1 chỉ dành riêng cho số 1. Linh số đứng riêng, không dùng để lập quẻ.</li>
       <li><strong>Trùng lặp:</strong> “Số riêng ÷ 64” với một dãy cho cùng kết quả C4 nên không hiện trong lưới kết quả; trước đây C4 và C6 cùng dùng tổng chữ số, nay C4 dùng nguyên số, C6 vẫn dùng tổng chữ số.</li>
+    </ul>
+    <h3>2c. Bản chuẩn v2 (chỉ từ dãy số)</h3>
+    <ul>
+      <li><strong>Mai Hoa · hai nửa:</strong> chặt đôi dãy (nửa đầu làm tròn xuống) — nửa đầu → Ngoại, nửa sau → Nội, mỗi nửa lấy nguyên số ÷ 8 (dư 0 → 8). Hào động = (hai nửa + giờ chi) ÷ 6; bật/tắt thời điểm để cộng giờ.</li>
+      <li><strong>Mai Hoa · một số:</strong> Ngoại = N ÷ 8; Nội = (N + giờ chi) ÷ 8; hào động = (N + giờ chi) ÷ 6. Bắt buộc có thời điểm — tắt thời điểm thì phép này ẩn.</li>
+      <li><strong>Nhị phân Phục Hy:</strong> N ÷ 64 lấy 0–63, đọc sáu bit theo thứ tự Phục Hy (Khôn 000000 = 0 … Càn 111111 = 63), hào 1 là bit thấp; hào động = N ÷ 6; không dùng giờ.</li>
+      <li>Bản v2 chỉ dùng dãy số nhập vào — không gieo quẻ, không đồng xu, không ngẫu nhiên. Bản sim C1–C8 vẫn giữ nguyên, chuyển bằng nút ở đầu trang Dãy số.</li>
     </ul>
     <h3>3. Lục Hào</h3>
     <ul>
@@ -703,7 +828,8 @@ async function renderApp() {
       break;
     case 'day-so':
       $('#view').innerHTML = numberScreenHTML();
-      if (state.numDone) runNumbers({ keepMoving: true });
+      if (state.numMode === 'chuan') { if (state.numV2Done) runNumbersV2(); }
+      else if (state.numDone) runNumbers({ keepMoving: true });
       break;
     case 'phuong-phap':
       $('#view').innerHTML = `${banner()}${docHTML()}`;
@@ -773,6 +899,12 @@ function onChange(e) {
     state.method = t.value;
     const m = METHODS.find((x) => x.key === state.method);
     $('#methodNote').textContent = m ? m.note : '';
+  } else if (t.id === 'v2TimeOn') {
+    state.numInput = $('#numInput')?.value ?? state.numInput;
+    state.numDateStr = $('#numDate')?.value || state.numDateStr;
+    state.numV2TimeOn = t.checked;
+    $('#view').innerHTML = numberScreenHTML();
+    if (state.numV2Done) runNumbersV2();
   } else if (t.id === 'numYongSel') {
     state.numYong = t.value;
     const hex = state.numHexId ? hexById(state.numHexId) : null;
@@ -822,11 +954,35 @@ function onClick(e) {
     updateSodo();
     return;
   }
+  if (btn && btn.id === 'numV2Now') {
+    state.numDateStr = nowLocalInput();
+    $('#numDate').value = state.numDateStr;
+    return;
+  }
   const chip = e.target.closest('[data-example]');
   if (chip) { fillExample(chip.dataset.example); return; }
   const act = e.target.closest('[data-action]');
   if (!act) return;
   if (act.dataset.action === 'line') { showLine(act); }
+  if (act.dataset.action === 'num-mode') {
+    const mode = act.dataset.mode === 'chuan' ? 'chuan' : 'sim';
+    if (mode === state.numMode) return;
+    state.numInput = $('#numInput')?.value ?? state.numInput;
+    state.numDateStr = $('#numDate')?.value || state.numDateStr;
+    state.numMode = mode;
+    $('#view').innerHTML = numberScreenHTML();
+    if (mode === 'chuan') { if (state.numV2Done) runNumbersV2(); }
+    else if (state.numDone) runNumbers({ keepMoving: true });
+    return;
+  }
+  if (act.dataset.action === 'numv2-way') {
+    const key = act.dataset.key;
+    if (!key || key === state.numV2Method) return;
+    if (act.getAttribute('aria-disabled') === 'true') { toast('Phép này chưa dùng được — xem ghi chú trên ô.'); return; }
+    state.numV2Method = key;
+    runNumbersV2();
+    return;
+  }
   if (act.dataset.action === 'num-way') {
     const key = act.dataset.key;
     if (!key || key === state.numMethod) return;
@@ -874,7 +1030,11 @@ function onSubmit(e) {
   if (e.target.id === 'soChuoiForm') runAnalysis(e);
   if (e.target.id === 'boardForm') { e.preventDefault(); updateBoard(); }
   if (e.target.id === 'sodoForm') { e.preventDefault(); updateSodo(); }
-  if (e.target.id === 'numForm') { e.preventDefault(); runNumbers(); }
+  if (e.target.id === 'numForm') {
+    e.preventDefault();
+    if (state.numMode === 'chuan') runNumbersV2();
+    else runNumbers();
+  }
 }
 
 /* ---------- Khởi động ---------- */

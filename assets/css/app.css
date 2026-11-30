@@ -410,6 +410,10 @@ a.sodo-node:hover { border-color: rgba(212, 162, 76, .55); }
 }
 
 /* ----- Dãy số: biến đổi & ảnh hưởng ----- */
+.num-mode { padding: 10px 12px; }
+.num-mode-chips { margin: 0 0 6px; }
+.num-mode .method-note { margin: 0; }
+.v2-time-toggle { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .num-ways { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
 .num-way {
   display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left;
