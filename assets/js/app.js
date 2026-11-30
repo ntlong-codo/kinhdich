@@ -524,12 +524,15 @@ function onSubmit(e) {
 
 /* ---------- Khởi động ---------- */
 
-function renderHeader() {
+function setVersion() {
   const ver = $('#appVer');
   if (ver) {
     ver.textContent = `v${APP_VERSION}`;
     ver.title = `Phiên bản web v${APP_VERSION}`;
   }
+}
+
+function renderHeader() {
   try {
     const now = new Date();
     const cal = calendarInfo(now);
@@ -547,6 +550,7 @@ function setSource() {
 }
 
 async function boot() {
+  setVersion();
   try {
     await loadCore();
     setSource();

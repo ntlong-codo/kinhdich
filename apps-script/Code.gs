@@ -15,7 +15,7 @@
  */
 
 const API_CFG = {
-  VERSION: '2027.2.0',
+  VERSION: '2027.2.1',
   SHEETS: {
     dm64: 'DM64',
     ynghia: 'YNghia',

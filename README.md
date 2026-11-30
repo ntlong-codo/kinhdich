@@ -1,6 +1,6 @@
 # Kinh Dịch 2027
 
-**Phiên bản:** v2027.2.0 · [GitHub Releases](../../releases)
+**Phiên bản:** v2027.2.1 · [GitHub Releases](../../releases)
 
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
