@@ -9,7 +9,8 @@ import { analyze, METHODS, groups, digitSum } from './numerology.js';
 import { elementRelation, flipBits } from './core.js';
 import { APP_VERSION } from './version.js';
 import { buildBoard } from './liuyao.js';
-import { movingRule, relationTargets } from './sodo.js';
+import { movingRule, relationTargets, LINE_NAMES } from './sodo.js';
+import { matrixSVG, mermaidCode } from './matrix.js';
 import {
   analysisHTML, boardHTML, bigHexSearchResults, hexDetailHTML, lineCompareHTML, lineDetailHTML,
   calendarPills, diagram, elementPill, esc, linhsoHTML, sodoHTML,
@@ -26,6 +27,7 @@ const state = {
   hexSearch: '', hexActive: null,
   numInput: '', numDateStr: nowLocalInput(), numDone: false,
   numMethod: 'tach-doi', numMoving: null, numAutoLine: null,
+  numHexId: 0, numLine: null, numYong: 'Thế',
   booted: false,
 };
 
@@ -390,6 +392,125 @@ function numTransformHTML(res, dateStr) {
   </div>`;
 }
 
+/* ---------- Đọc kết quả dãy số: bốn quẻ, ma trận, dụng thần ---------- */
+
+const YONG_OPTS = ['Thế', 'Ứng', 'Huynh Đệ', 'Phụ Mẫu', 'Tử Tôn', 'Thê Tài', 'Quan Quỷ'];
+
+function oppositeHex(h) {
+  if (!h) return null;
+  const b = h.bits;
+  return hexByBits([b[3], b[4], b[5], b[0], b[1], b[2]]);
+}
+
+function numQuHTML(tag, h, line, hint) {
+  if (!h) return '';
+  return `<button type="button" class="num-qu" data-action="num-read" data-hex="${h.id}" data-line="${line || ''}" data-tag="${esc(tag)}">
+    <span class="q-fig">${diagram(h, line ? [line] : [], true)}</span>
+    <span class="q-meta">
+      <span class="q-tag">${esc(tag)}</span>
+      <strong>${esc(shortNameOf(h))}</strong>
+      <span class="mini">Quẻ ${h.id} · ${esc(h.palace.name)} ${esc(h.palace.element)}</span>
+      <span class="mini">${line ? `Hào ${line} · ${LINE_NAMES[line]}` : 'Quẻ tĩnh'}${hint ? ` · ${esc(hint)}` : ''}</span>
+    </span>
+  </button>`;
+}
+
+function numReadingHTML(main) {
+  const hex = main.hex;
+  const line = main.moving ? main.moving.line : null;
+  const bian = main.moving ? main.moving.bian : null;
+  const oppChu = oppositeHex(hex);
+  const oppBian = oppositeHex(bian);
+  const pairMain = `<div class="num-read-pair">
+    ${numQuHTML('Quẻ chủ', hex, line, 'đang dùng')}
+    ${line ? `<div class="pair-arrow">↓ biến thành</div>${numQuHTML('Quẻ biến', bian, line, 'cùng hào động')}` : '<div class="pair-arrow">quẻ tĩnh — không có quẻ biến</div>'}
+  </div>`;
+  const pairOpp = oppChu ? `<div class="num-read-pair">
+    ${numQuHTML('Đối ứng chủ', oppChu, line, 'đảo Nội/Ngoại')}
+    ${line && oppBian ? `<div class="pair-arrow">↓ đối ứng của quẻ biến</div>${numQuHTML('Đối ứng biến', oppBian, line, 'đảo Nội/Ngoại')}` : ''}
+  </div>` : '';
+  return `<div class="card num-read">
+    <div class="card-title"><h3>Bốn quẻ cần đọc</h3><span class="pill gold">${line ? `Động hào ${line}` : 'Quẻ tĩnh'}</span></div>
+    <div class="num-read-grid">${pairMain}${pairOpp}</div>
+    <div id="numReadOut" class="num-read-out"><p class="muted small">Chạm “Quẻ chủ”, “Quẻ biến”, “Đối ứng chủ”, “Đối ứng biến” để đọc lần lượt nội dung hào động của từng quẻ tại đây.</p></div>
+    <div class="method-note">Thứ tự đọc: hào động quẻ chủ → hào động quẻ biến → quẻ đối ứng (đảo Nội/Ngoại) của chủ và của biến. Dụng thần và sơ đồ ma trận ở ngay dưới.</div>
+  </div>`;
+}
+
+async function openReadLine(hexId, line, tag) {
+  const out = $('#numReadOut');
+  const hex = hexId ? hexById(Number(hexId)) : null;
+  const n = Number(line);
+  if (!out || !hex) return;
+  if (!n) {
+    out.innerHTML = `<p class="muted">${esc(tag)} là quẻ tĩnh — đọc thoán từ quẻ chủ ở phần luận giải bên dưới.</p>`;
+    return;
+  }
+  out.innerHTML = `<div class="method-note">Đang tải hào ${n} của ${esc(tag)}…</div>`;
+  try {
+    const data = await loadLines(Number(hexId));
+    out.innerHTML = `<div class="num-read-head"><span class="pill gold">${esc(tag)}</span><span class="pill">${esc(shortNameOf(hex))} · hào ${n} (${LINE_NAMES[n]})</span></div>
+      ${lineDetailHTML(hex, n, data[String(n)])}`;
+  } catch (err) {
+    out.innerHTML = `<p class="muted small">Không tải được hào: ${esc(err.message)}</p>`;
+  }
+}
+
+function numMatrixHTML(hex, line) {
+  const code = mermaidCode(hex);
+  return `<details class="card num-matrix">
+    <summary class="num-matrix-sum"><span class="m-title">Sơ đồ ma trận · chủ ↔ đối ứng</span><span class="pill">${line ? `Hào ${line}` : 'Quẻ tĩnh'}</span></summary>
+    <div class="mt-wrap">${matrixSVG(hex, line)}</div>
+    <div class="mt-legend">
+      <span><i class="sw x"></i>Tím: cạnh hào Nội (x)</span>
+      <span><i class="sw y"></i>Vàng: cạnh hào Ngoại (y)</span>
+      <span><i class="sw cross"></i>Đối ứng chéo: A_x↔B_y · A_y↔B_x · End↔End2</span>
+      <span><i class="dot a"></i>A lẻ/chẵn <i class="dot b"></i>B lẻ/chẵn</span>
+    </div>
+    <div class="method-note">Ba vòng cặp (1,4), (2,5), (3,6). A = quẻ chủ; B = quẻ đối ứng (đảo Nội/Ngoại); End = A động hào x rồi hào y. Sơ đồ dựng trực tiếp bằng SVG, không tải thư viện ngoài.</div>
+    <details class="mt-code"><summary>Mã Mermaid (dán vào mermaid.live)</summary>
+      <textarea id="mermaidCode" readonly rows="8" spellcheck="false">${esc(code)}</textarea>
+      <button type="button" class="btn ghost" data-action="copy-mermaid">Sao chép mã</button>
+    </details>
+  </details>`;
+}
+
+function yongHTML(hex, line, cal, pick) {
+  const board = buildBoard(hex, line ? [line] : [], cal);
+  const sel = YONG_OPTS.includes(pick) ? pick : 'Thế';
+  const lines = board.lines.filter((l) => (sel === 'Thế' ? l.shi : sel === 'Ứng' ? l.ying : l.relative === sel));
+  const shi = board.shiLine;
+  if (!lines.length) {
+    const fs = board.fushen.find((f) => f.relative === sel);
+    return fs
+      ? `<div class="note">Dụng thần <strong>${esc(sel)}</strong> không hiện trong sáu hào — <strong>phục thần</strong> tại hào ${fs.line}: ${esc(fs.relative)} ${esc(fs.branch)} ${esc(fs.element)}, lấy từ quẻ thuần ${esc(fs.pureName)}.</div>`
+      : `<p class="muted">Quẻ không có ${esc(sel)}.</p>`;
+  }
+  return lines.map((l) => {
+    const rel = l.n === shi.n ? null : elementRelation(l.element, shi.element);
+    const dayTags = [l.dayRel, ...l.dayCmp.filter((c) => c.key === 'chong' || c.key === 'he').map((c) => c.label)].filter(Boolean).join(' · ');
+    const monthTags = [l.monthRel, ...l.monthCmp.filter((c) => c.key === 'chong' || c.key === 'he').map((c) => c.label)].filter(Boolean).join(' · ');
+    return `<div class="yong-line${l.moving ? ' is-moving' : ''}">
+      <div class="yong-top"><span class="pill gold">Hào ${l.n} · ${LINE_NAMES[l.n]}</span>${l.shi ? '<span class="pill">Thế</span>' : l.ying ? '<span class="pill">Ứng</span>' : ''}${l.moving ? '<span class="pill red">Động</span>' : '<span class="pill">Tĩnh</span>'}</div>
+      <div class="small"><strong>${esc(l.relative)}</strong> · ${esc(l.beast)} · ${esc(l.branch)} ${esc(l.element)} · ${esc(l.phase)}${l.void ? ' · <span class="void">Tuần không</span>' : ''}</div>
+      ${l.bian ? `<div class="small muted">Biến: ${esc(l.bian.relative)} · ${esc(l.bian.branch)} ${esc(l.bian.element)} (${esc(l.bian.phase)}${l.bian.void ? ', tuần không' : ''})</div>` : ''}
+      <div class="small muted">Nhật ${esc(dayTags)} · Nguyệt ${esc(monthTags)}</div>
+      ${rel ? `<div class="small">Với Thế hào ${shi.n}: ${esc(rel.label)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function numYongCardHTML(hex, line, cal) {
+  const pick = YONG_OPTS.includes(state.numYong) ? state.numYong : 'Thế';
+  return `<div class="card num-yong">
+    <div class="card-title"><h3>Dụng thần</h3><span class="pill">Bàn Lục Hào</span></div>
+    <div class="field"><label for="numYongSel">Chọn dụng thần theo câu hỏi</label>
+      <select id="numYongSel">${YONG_OPTS.map((k) => `<option value="${esc(k)}"${k === pick ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
+    <div id="numYongOut">${yongHTML(hex, line, cal, pick)}</div>
+    <div class="method-note">Thê Tài → tiền của, lợi nhuận; Quan Quỷ → việc làm, bệnh, kiện tụng; Tử Tôn → con cái, thuốc, nguồn hàng; Phụ Mẫu → giấy tờ, nhà cửa; Huynh Đệ → anh em, đối thủ; Thế/Ứng → mình và đối phương. Dụng thần vượng, được sinh, động sinh Thế là thuận; bị khắc, tuần không, lâm Tử là ngại.</div>
+  </div>`;
+}
+
 async function runNumbers(opts = {}) {
   const s = $('#numInput').value.trim();
   if (!s) { toast('Nhập một dãy số.'); return; }
@@ -422,6 +543,8 @@ async function runNumbers(opts = {}) {
   })();
 
   const activeMoving = hasMain ? quick.main.moving : null;
+  state.numHexId = hasMain ? quick.main.hex.id : 0;
+  state.numLine = activeMoving ? activeMoving.line : null;
   const ways = list.map(({ m, r, error }) => {
     const active = m.key === methodKey;
     if (error || !r || !r.sides[0]) {
@@ -447,11 +570,14 @@ async function runNumbers(opts = {}) {
   const out = [`<div class="card">
       <div class="card-title"><h3>Kết quả theo tám cách</h3><span class="pill">${esc(s)}</span></div>
       ${calendarPills(cal)}
-      <div class="num-ways">${ways}</div>
-      <div class="method-note">Chạm một ô để xem quẻ chủ, hào động, quẻ biến và luận giải của cách đó bên dưới. Linh số đứng riêng, không lập quẻ.</div>
       ${linh ? `<div style="margin-top:12px">${linhsoHTML(linh)}</div>` : ''}
+      <div class="num-ways">${ways}</div>
+      <div class="method-note">Linh số đứng riêng, không lập quẻ. Chạm một ô cách tính để mở bốn quẻ cần đọc (chủ, biến, đối ứng chủ, đối ứng biến), dụng thần và sơ đồ ma trận bên dưới.</div>
     </div>`];
   if (hasMain) {
+    out.push(numReadingHTML(quick.main));
+    out.push(numYongCardHTML(quick.main.hex, state.numLine, cal));
+    out.push(numMatrixHTML(quick.main.hex, state.numLine));
     out.push(readingHeroHTML(quick, state.numDateStr));
     out.push(numTransformHTML(quick, state.numDateStr));
     out.push(lineCompareHTML(quick.main.hex, quick.main.moving ? [quick.main.moving.line] : [], cal));
@@ -485,6 +611,7 @@ function docHTML() {
     </ul>
     <h3>2. Một chuỗi → quẻ (sáu cách chuẩn 2026)</h3>
     <p class="muted">Sáu cách dưới đây lấy đúng công thức tab đầu workbook 2026 (C6, C7, C8, C1, C2, C3); kết quả đã đối chiếu với dãy mẫu 0336525312. Trang Dãy số tính sẵn cả tám cách và hiện kết quả cùng lúc — chạm vào ô của cách nào để xem quẻ chủ, hào động và quẻ biến của cách đó.</p>
+    <p class="muted">Sau khi chọn cách, khối <strong>Bốn quẻ cần đọc</strong> hiện quẻ chủ, quẻ biến, quẻ đối ứng của chủ và quẻ đối ứng của biến (đảo Nội/Ngoại). Chạm lần lượt từng quẻ để đọc hào động của quẻ đó, rồi xem <strong>Dụng thần</strong> và <strong>sơ đồ ma trận</strong> ngay dưới.</p>
     <ul>
       <li><strong>C1 · Tách đôi ÷ 8:</strong> chặt dãy làm đôi (nửa đầu làm tròn xuống) — nửa đầu → Ngoại, phần còn lại → Nội, cộng chữ số từng nửa ÷ 8; hào động = tổng chữ số cả dãy ÷ 6. (Dãy mẫu: Cấu 44, hào 6.)</li>
       <li><strong>C2 · Nửa số ÷ 8:</strong> nửa đầu → Nội, nửa sau → Ngoại, lấy nguyên số từng nửa ÷ 8 (dư 0 → 8); hào động = tổng chữ số ÷ 6. (Thăng 46, hào 6.)</li>
@@ -510,19 +637,22 @@ function docHTML() {
       <li><strong>Tuần không:</strong> hai chi trống trong tuần can chi của ngày.</li>
       <li><strong>Vượng suy:</strong> theo ngũ hành tháng lệnh — Vượng, Tướng, Hưu, Tù, Tử.</li>
       <li><strong>Phục thần:</strong> lục thân thiếu trong quẻ, lấy từ quẻ thuần cùng cung.</li>
+      <li><strong>Dụng thần:</strong> chọn vai (Thế, Ứng, Huynh Đệ, Phụ Mẫu, Tử Tôn, Thê Tài, Quan Quỷ) — trang Dãy số hiện hào giữ dụng thần, vượng suy, tuần không, hào biến và quan hệ với Thế; thiếu thì báo phục thần.</li>
     </ul>
     <h3>4. Ngũ hành tương tác</h3>
     <ul>
       <li>Ngũ hành cung, hào, ngày, tháng được đối chiếu sinh – khắc – tỷ hòa, hợp – xung – hại – bán hợp.</li>
       <li>Hào động biến sang hào mới; lục thân hào biến tính theo ngũ hành cung quẻ chủ.</li>
     </ul>
-    <h3>5. Nguồn dữ liệu</h3>
+    <h3>5. Sơ đồ ma trận</h3>
+    <p class="muted">Dựng từ quẻ chủ A và quẻ đối ứng B: ba vòng cặp hào (1,4), (2,5), (3,6). Mỗi vòng, A động hào x rồi hào y về đích End, B đi tương tự về End2 (đối ứng của End); cạnh tím ứng hào Nội, cạnh vàng ứng hào Ngoại, cạnh xanh ứng cặp đối ứng chéo. Sơ đồ vẽ bằng SVG ngay trong web, kèm ô mã Mermaid để dán sang mermaid.live nếu cần.</p>
+    <h3>6. Nguồn dữ liệu</h3>
     <ul>
       <li>Dữ liệu 64 quẻ, 384 hào, chủ đề luận giải, 81 linh số, 60 hoa giáp được trích từ hai workbook 2025–2026 (chỉ các tab Kinh Dịch).</li>
       <li>Không xuất các cột ghi chú cá nhân. Lỗi nguồn đã biết: quẻ 56 (Hỏa Sơn Lữ) sai cột D/B trong sheet gốc — bản dựng giữ cảnh báo tại <code>data/BUILD_WARNINGS.txt</code>.</li>
       <li>Khi cấu hình <code>API_URL</code>, ứng dụng ưu tiên dữ liệu từ Sheet 2027; nếu lỗi sẽ quay về JSON trong repo.</li>
     </ul>
-    <h3>6. Lưu ý</h3>
+    <h3>7. Lưu ý</h3>
     <ul>
       <li>Can chi tính theo múi giờ 7; tiết khí theo thuật toán Hồ Ngọc Đức.</li>
       <li>Số nét chữ Latin là quy ước gần đúng để tạo số, không phải bút thuận Hán tự.</li>
@@ -643,6 +773,11 @@ function onChange(e) {
     state.method = t.value;
     const m = METHODS.find((x) => x.key === state.method);
     $('#methodNote').textContent = m ? m.note : '';
+  } else if (t.id === 'numYongSel') {
+    state.numYong = t.value;
+    const hex = state.numHexId ? hexById(state.numHexId) : null;
+    const out = $('#numYongOut');
+    if (hex && out) out.innerHTML = yongHTML(hex, state.numLine, calendarInfo(dateFromInput(state.numDateStr)), state.numYong);
   } else if (t.id === 'topicSel') {
     state.topicIndex = Number(t.value);
     const topic = getStore().topics[state.topicIndex];
@@ -698,6 +833,21 @@ function onClick(e) {
     state.numMethod = key;
     state.numMoving = null;
     runNumbers();
+    return;
+  }
+  if (act.dataset.action === 'num-read') {
+    document.querySelectorAll('.num-qu[data-action="num-read"]').forEach((b) => b.classList.toggle('active', b === act));
+    openReadLine(act.dataset.hex, act.dataset.line, act.dataset.tag);
+    return;
+  }
+  if (act.dataset.action === 'copy-mermaid') {
+    const ta = document.querySelector('#mermaidCode');
+    if (ta) {
+      ta.select();
+      navigator.clipboard?.writeText(ta.value)
+        .then(() => toast('Đã sao chép mã Mermaid.'))
+        .catch(() => toast('Chọn mã trong ô rồi sao chép thủ công.'));
+    }
     return;
   }
   if (act.dataset.action === 'num-moving') {
