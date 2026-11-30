@@ -318,6 +318,11 @@ for (const r of d384) {
   const item = {
     hex: hid, line,
     vision: s(r[4]),
+    brief: s(r[5]),
+    full: s(r[6]),
+    forecast: s(r[7]),
+    source: s(r[8]),
+    advice: s(r[9]),
     grade: s(r[11]),
     intro: s(r[12]),
     original: s(r[13]),
@@ -369,7 +374,6 @@ const core = { version: '2027.1', source: ['2026.xlsx', '2025.xlsx'], list: list
 write('hexagrams.json', core);
 write('texts.json', textsAll);
 write('topics.json', topics);
-write('lines.json', lines); // giữ 1 file gộp cho API/backup
 write('linhso.json', linhso);
 write('lthg.json', lthg);
 

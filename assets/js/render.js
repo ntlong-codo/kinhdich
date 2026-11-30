@@ -183,6 +183,21 @@ function topicTextOf(topic, hexId) {
   return (topic.texts && (topic.texts[String(hexId)] || topic.texts[hexId])) || '';
 }
 
+function lineMeaningHTML(obj) {
+  const p = (v) => `<p style="white-space:pre-wrap">${nl2br(v)}</p>`;
+  return `${obj.brief ? `<h4>Đại ý hào</h4>${p(obj.brief)}` : ''}
+    ${obj.forecast ? `<h4>Dự báo</h4>${p(obj.forecast)}` : ''}
+    ${obj.advice ? `<h4>Lời khuyên</h4>${p(obj.advice)}` : ''}
+    ${obj.source ? `<details><summary>Nguyên văn · Tượng viết</summary><div class="body">${p(obj.source)}</div></details>` : ''}
+    ${obj.full ? `<details><summary>Hán-Việt · Dịch · Giảng</summary><div class="body">${p(obj.full)}</div></details>` : ''}`;
+}
+
+function linhSoLineHTML(obj) {
+  const p = (v) => `<p style="white-space:pre-wrap">${nl2br(v)}</p>`;
+  return `${obj.original ? `<h4>Thơ linh số</h4>${p(obj.original)}` : ''}
+    ${obj.meaning ? `<h4>Nghĩa linh số</h4>${p(obj.meaning)}` : ''}`;
+}
+
 export function lineDetailHTML(hex, lineNo, obj) {
   if (!obj) return '<p class="muted">Không có dữ liệu hào này.</p>';
   return `<div class="grid two" style="margin-top:10px">
@@ -190,14 +205,11 @@ export function lineDetailHTML(hex, lineNo, obj) {
       <pre class="vision">${esc(obj.vision || '')}</pre>
       <div><span class="pill gold">Hào ${lineNo}</span> <span class="grade">${esc(obj.grade || '')}</span></div>
       <p class="small muted" style="margin-top:6px">${nl2br(obj.intro || '')}</p>
-      <h4>Lời hào</h4>
-      <p style="white-space:pre-wrap">${esc(obj.original || '')}</p>
-      <h4>Dịch nghĩa</h4>
-      <p style="white-space:pre-wrap">${esc(obj.meaning || '')}</p>
+      ${lineMeaningHTML(obj)}
+      ${linhSoLineHTML(obj)}
     </div>
     <div>
-      <h4>Chú giải</h4>
-      <p style="white-space:pre-wrap">${esc(obj.comment || '')}</p>
+      ${obj.comment ? `<h4>Bàn linh số</h4><p style="white-space:pre-wrap">${esc(obj.comment)}</p>` : ''}
       ${obj.synthesis ? `<h4>Tổng luận</h4><p style="white-space:pre-wrap">${esc(obj.synthesis)}</p>` : ''}
       ${obj.poem ? `<h4>Thơ</h4><p style="white-space:pre-wrap">${esc(obj.poem)}</p>` : ''}
       ${obj.conclusion ? `<h4>Kết luận</h4><p style="white-space:pre-wrap">${esc(obj.conclusion)}</p>` : ''}
@@ -397,10 +409,13 @@ function sodoLineReading(ref, ctx) {
     ${!isBian && line.bian ? `<div class="sodo-bian-line">Biến: ${esc(line.bian.relative)} · ${esc(line.bian.branch)} ${esc(line.bian.element)}${line.bian.void ? ' · Tuần không' : ''}</div>` : ''}
     ${obj ? `${obj.grade ? `<div class="grade">${esc(obj.grade)}</div>` : ''}
       ${obj.vision ? `<pre class="vision">${esc(obj.vision)}</pre>` : ''}
-      ${obj.original ? `<div><strong>Lời hào</strong><p class="sodo-text">${nl2br(obj.original)}</p></div>` : ''}
-      ${obj.meaning ? `<div><strong>Dịch nghĩa</strong><p class="sodo-text">${nl2br(obj.meaning)}</p></div>` : ''}
-      ${obj.comment ? `<details><summary>Chú giải</summary><div class="body"><p>${nl2br(obj.comment)}</p></div></details>` : ''}
-      ${obj.synthesis ? `<details><summary>Tổng luận</summary><div class="body"><p>${nl2br(obj.synthesis)}</p></div></details>` : ''}`
+      ${lineMeaningHTML(obj)}
+      ${obj.original || obj.meaning || obj.comment || obj.synthesis ? `<details><summary>Linh số 384</summary><div class="body">
+        ${obj.original ? `<p><strong>Thơ:</strong> ${nl2br(obj.original)}</p>` : ''}
+        ${obj.meaning ? `<p><strong>Nghĩa:</strong> ${nl2br(obj.meaning)}</p>` : ''}
+        ${obj.comment ? `<p><strong>Bàn:</strong> ${nl2br(obj.comment)}</p>` : ''}
+        ${obj.synthesis ? `<p><strong>Tổng luận:</strong> ${nl2br(obj.synthesis)}</p>` : ''}
+      </div></details>` : ''}`
       : `<p class="muted">${ctx.pending ? 'Đang tải lời hào…' : 'Chưa có dữ liệu lời hào.'}</p>`}
   </div>`;
 }
@@ -501,6 +516,7 @@ export function hexDetailHTML(h, texts, lines, activeLine) {
       return `<details${activeLine === n ? ' open' : ''}><summary>Hào ${n}${n === h.palace.shi ? ' · Thế' : n === h.palace.ying ? ' · Ứng' : ''} — ${esc(obj.grade || '')}</summary>
         <div class="body">
           <pre class="vision">${esc(obj.vision || '')}</pre>
+          ${lineMeaningHTML(obj)}
           <p style="white-space:pre-wrap">${esc(obj.original || '')}</p>
           <p style="white-space:pre-wrap">${esc(obj.meaning || '')}</p>
           ${obj.comment ? `<p class="small muted" style="white-space:pre-wrap;margin-top:8px">${esc(obj.comment)}</p>` : ''}

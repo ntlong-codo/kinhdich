@@ -1,6 +1,6 @@
 # Kinh Dịch 2027
 
-**Phiên bản:** v2027.3.0 · [GitHub Releases](../../releases)
+**Phiên bản:** v2027.3.1 · [GitHub Releases](../../releases)
 
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
@@ -9,7 +9,7 @@ Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook
 - **Bàn Lục Hào** cho 64 quẻ: nạp giáp, lục thân, lục thú, thế/ứng, tuần không, vượng suy theo tháng lệnh, phục thần.
 - **Sơ đồ quẻ**: xem quẻ chủ cùng quẻ biến, đối ứng (đổi Nội/Ngoại), gương (đảo trong từng quái), tổng (lật sáu hào), và luận hào động theo 7 quy tắc Chu Hy kèm lời hào/thoán từ.
 - Lịch âm, can chi ngày/tháng/năm/giờ, tiết khí (múi giờ 7).
-- 384 hào từ, 43 chủ đề luận giải, 81 linh số, 60 hoa giáp.
+- 384 hào từ, kèm đại ý, dự báo, lời khuyên, nguyên văn · Tượng viết, Hán-Việt · Dịch · Giảng (cột F–J của `DM384`), 43 chủ đề luận giải, 81 linh số, 60 hoa giáp.
 
 Không cần build, không thư viện ngoài. Chạy được cả trên GitHub Pages, máy local, và nối trực tiếp Sheet 2027 qua Apps Script.
 
@@ -82,7 +82,7 @@ Sheet 2027 cần các tab (giữ đúng tên cột như bản 2026):
 | --- | --- | --- |
 | `DM64` | STT, tên quẻ, Nội/Ngoại (cột G/H), biến 1–6 (J–O), 6 phép đổi quẻ (Q–V), đối ứng (T) | có |
 | `YNghia` | 64 dòng: HEX + các cột văn bản/chủ đề (như bản 2026) | có |
-| `DM384` | 384 hào: Hex (B), Line (C), ảnh, giới thiệu, nguyên văn, dịch nghĩa… | có |
+| `DM384` | 384 hào: Hex (B), Line (C), ảnh, **đại ý/dự báo/lời khuyên (F–J)**, giới thiệu, linh số hào (L–U) | có |
 | `DM81` | 81 linh số: stt, cát hung, tên, thơ, ý nghĩa | có |
 | `60-LTHG` | 60 hoa giáp | không (site dùng JSON tĩnh) |
 | `KMQUE` | cảm nhận Khổng Minh cho hào | không |

@@ -1,6 +1,6 @@
 {
   "name": "kinh-dich-2027",
-  "version": "2027.3.0",
+  "version": "2027.3.1",
   "private": true,
   "type": "module",
   "description": "Kinh Dịch 2027 — luận quẻ theo chuỗi, lục hào, ngũ hành, hào động; GitHub Pages + Google Sheet qua Apps Script.",

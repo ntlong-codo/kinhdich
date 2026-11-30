@@ -8,7 +8,6 @@ const read = (name) => JSON.parse(fs.readFileSync(new URL(name, dataUrl), 'utf8'
 const hexagrams = read('hexagrams.json');
 const texts = read('texts.json');
 const topics = read('topics.json');
-const lines = read('lines.json');
 const linhso = read('linhso.json');
 const lthg = read('lthg.json');
 
@@ -55,14 +54,20 @@ test('topics.json: chủ đề có nhãn và văn bản cho quẻ', () => {
 });
 
 test('lines: 384 hào, mỗi quẻ đủ 6 hào', () => {
-  assert.equal(Object.keys(lines).length, 384);
+  let total = 0;
   for (let id = 1; id <= 64; id++) {
     const perHex = JSON.parse(fs.readFileSync(new URL(`lines/${id}.json`, dataUrl), 'utf8'));
     assert.equal(Object.keys(perHex).length, 6, `quẻ ${id} không đủ 6 hào`);
+    total += Object.keys(perHex).length;
     for (let ln = 1; ln <= 6; ln++) {
-      assert.ok(perHex[String(ln)].original || perHex[String(ln)].meaning, `quẻ ${id} hào ${ln} thiếu lời hào`);
+      const obj = perHex[String(ln)];
+      assert.ok(obj.original || obj.meaning, `quẻ ${id} hào ${ln} thiếu lời hào`);
+      for (const k of ['brief', 'full', 'forecast', 'source']) {
+        assert.ok(obj[k], `quẻ ${id} hào ${ln} thiếu ${k} (cột DM384)`);
+      }
     }
   }
+  assert.equal(total, 384);
 });
 
 test('linhso.json: 81 số liên tiếp', () => {

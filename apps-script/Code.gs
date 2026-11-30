@@ -15,7 +15,7 @@
  */
 
 const API_CFG = {
-  VERSION: '2027.3.0',
+  VERSION: '2027.3.1',
   SHEETS: {
     dm64: 'DM64',
     ynghia: 'YNghia',
@@ -283,6 +283,11 @@ function apiLines_(hexParam) {
     var item = {
       hex: hex, line: line,
       vision: str_(row[4]),
+      brief: str_(row[5]),
+      full: str_(row[6]),
+      forecast: str_(row[7]),
+      source: str_(row[8]),
+      advice: str_(row[9]),
       grade: str_(row[11]),
       intro: str_(row[12]),
       original: str_(row[13]),
