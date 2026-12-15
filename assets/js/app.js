@@ -12,10 +12,10 @@ import { APP_VERSION } from './version.js';
 import { buildBoard } from './liuyao.js';
 import { movingRule, relationTargets, LINE_NAMES } from './sodo.js';
 import { matrixSVG, mermaidCode } from './matrix.js';
-import { NAME_MODES, pairReading, personInfo, relationFacts } from './relation.js';
+import { NAME_MODES, pairReading, personInfo, relationFacts, napAmOf } from './relation.js';
 import {
   analysisHTML, boardHTML, bigHexSearchResults, hexDetailHTML, lineCompareHTML, lineDetailHTML,
-  calendarPills, diagram, elementPill, esc, linhsoHTML, sodoHTML, relationHTML, relationTopicBody,
+  calendarPills, diagram, elementPill, esc, linhsoHTML, sodoHTML, relationHTML, relationTopicBody, lookupHTML,
 } from './render.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -36,6 +36,7 @@ const state = {
     b: { name: '', gender: 'female', date: '' },
     mode: 'khong-dau', topicIndex: -1, topicSeeded: false, done: false, result: null,
   },
+  look: { dateStr: nowLocalInput(), year: '', linhsoId: '', done: false, result: null },
   booted: false,
 };
 
@@ -287,6 +288,12 @@ function numberScreenHTML() {
       <div class="method-note">${v2
         ? 'Bản chuẩn lập quẻ chỉ từ dãy số — không gieo quẻ, không ngẫu nhiên. Thời điểm là tùy chọn: bật để cộng giờ chi vào hào động (và mở phép một số), tắt để chỉ dùng dãy.'
         : 'Bản sim 2026 giữ nguyên tám cách C1–C8. Bản chuẩn v2 nằm kế bên, dùng Mai Hoa báo số và nhị phân Phục Hy.'}</div>
+    </div>
+    <div class="card tight quick-links">
+      <span class="muted small">Tra cứu nhanh:</span>
+      <a class="chip" href="#/tra-cuu">Lịch âm &amp; can chi</a>
+      <a class="chip" href="#/tra-cuu">Hoa giáp · nạp âm</a>
+      <a class="chip" href="#/tra-cuu">Linh số 81</a>
     </div>
     ${v2 ? numV2FormHTML() : numSimFormHTML()}
     <div id="numOut"><div class="card"><p class="muted">${v2
@@ -798,7 +805,13 @@ function docHTML() {
       <li><strong>Khối hôn nhân:</strong> 3 đời vợ/chồng theo nạp âm năm sinh + giới tính + tháng sinh âm lịch; tháng phá sự nghiệp theo chi năm + tháng; Cao Ly Đầu Hình tra can chồng × chi vợ; Đại Kỵ Hiệp Hôn theo tuổi từng người; 5 mức Diễn đàn Tam Thế chỉ để tham khảo.</li>
       <li><strong>Lỗi nguồn đã sửa:</strong> bảng tháng dùng đúng bảng Nam/Nữ; chữ hoa có dấu được đếm đúng; mỗi người tự lấy quái từ tên mình thay vì trộn hai cách đếm của workbook.</li>
     </ul>
-    <h3>8. Lưu ý</h3>
+    <h3>8. Tra cứu</h3>
+    <ul>
+      <li><strong>Lịch âm:</strong> đổi bất kỳ thời điểm dương lịch sang âm lịch, can chi năm/tháng/ngày/giờ, tiết khí, tuần không — cùng thuật toán dùng khi luận quẻ.</li>
+      <li><strong>Hoa giáp:</strong> năm âm lịch → can chi, nạp âm, vòng 60 và xung khắc. Người sinh trước Lập Xuân thuộc năm trước.</li>
+      <li><strong>Linh số:</strong> tra trực tiếp 1–81 theo bộ linh số của workbook.</li>
+    </ul>
+    <h3>9. Lưu ý</h3>
     <ul>
       <li>Can chi tính theo múi giờ 7; tiết khí theo thuật toán Hồ Ngọc Đức.</li>
       <li>Số nét chữ Latin là quy ước gần đúng để tạo số, không phải bút thuận Hán tự.</li>
@@ -899,6 +912,74 @@ async function runRelation(e, opts = {}) {
   }
 }
 
+/* ---------- Tra cứu ---------- */
+
+function lookScreenHTML() {
+  const l = state.look;
+  return `${banner()}
+  <form id="lookForm" class="card" autocomplete="off">
+    <div class="card-title"><h2>Tra cứu</h2><span class="pill gold">Lịch âm · Hoa giáp · Linh số</span></div>
+    <p class="muted small" style="margin-top:0">Đổi dương lịch sang âm lịch, can chi, tiết khí; tra can chi và nạp âm theo năm; tra lời linh số 1–81. Dùng cùng bộ dữ liệu với các tab luận quẻ.</p>
+    <div class="grid two">
+      <div class="field"><label for="lookDate">Lịch âm & can chi</label>
+        <div class="row"><input type="datetime-local" id="lookDate" value="${esc(l.dateStr)}">
+        <button type="button" class="btn ghost small auto" id="lookNow">Bây giờ</button></div></div>
+      <div class="field"><label for="lookYear">Năm âm lịch → hoa giáp, nạp âm</label>
+        <input type="number" id="lookYear" min="1800" max="2200" inputmode="numeric" placeholder="VD 1990" value="${esc(l.year)}"></div>
+    </div>
+    <div class="field"><label for="lookLinhso">Linh số (1–81)</label>
+      <input type="number" id="lookLinhso" min="1" max="81" inputmode="numeric" placeholder="VD 68" value="${esc(l.linhsoId)}"></div>
+    <button class="btn block" type="submit">Tra cứu</button>
+  </form>
+  <div id="lookOut">${l.done && l.result ? '' : '<div class="card"><p class="muted">Chọn thời điểm, năm hoặc số cần tra rồi bấm Tra cứu.</p></div>'}</div>`;
+}
+
+async function runLookup(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  const form = $('#lookForm');
+  if (!form) return;
+  state.look.dateStr = $('#lookDate').value || state.look.dateStr;
+  state.look.year = $('#lookYear').value.trim();
+  state.look.linhsoId = $('#lookLinhso').value.trim();
+  const btn = $('#lookForm button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = 'Đang tra…';
+  try {
+    await Promise.all([ensureLthg(), ensureLinhso()]);
+    const cal = calendarInfo(dateFromInput(state.look.dateStr));
+    let yearInfo = null;
+    if (state.look.year) {
+      const y = Number(state.look.year);
+      if (!Number.isInteger(y) || y < 1800 || y > 2200) {
+        toast('Năm tra cứu trong khoảng 1800–2200.');
+      } else {
+        const yp = yearPillar(y);
+        const entry = napAmOf(getStore(), yp.canChi);
+        yearInfo = {
+          year: y, ...yp,
+          napAm: entry ? entry.napAm : '',
+          element: entry ? entry.element : '',
+          entry,
+        };
+      }
+    }
+    let ls = null;
+    if (state.look.linhsoId) {
+      const id = Number(state.look.linhsoId);
+      ls = getStore().linhso.find((x) => Number(x.id) === id) || null;
+      if (!ls) toast('Linh số trong khoảng 1–81.');
+    }
+    state.look.result = { cal, yearInfo, linhso: ls };
+    state.look.done = true;
+    $('#lookOut').innerHTML = lookupHTML(state.look.result);
+  } catch (err) {
+    toast(err.message || 'Không tra được.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Tra cứu';
+  }
+}
+
 /* ---------- Điều hướng ---------- */
 
 let renderToken = 0;
@@ -956,6 +1037,10 @@ async function renderApp() {
       }
       $('#view').innerHTML = relScreenHTML();
       if (state.rel.done) { await runRelation(null, { scroll: false }); }
+      break;
+    case 'tra-cuu':
+      $('#view').innerHTML = lookScreenHTML();
+      if (state.look.done) { await runLookup(); }
       break;
     default:
       location.hash = '#/day-so';
@@ -1088,6 +1173,12 @@ function onClick(e) {
     $('#numDate').value = state.numDateStr;
     return;
   }
+  if (btn && btn.id === 'lookNow') {
+    state.look.dateStr = nowLocalInput();
+    $('#lookDate').value = state.look.dateStr;
+    runLookup();
+    return;
+  }
   const chip = e.target.closest('[data-example]');
   if (chip) { fillExample(chip.dataset.example); return; }
   const act = e.target.closest('[data-action]');
@@ -1175,6 +1266,7 @@ function onSubmit(e) {
     else runNumbers();
   }
   if (e.target.id === 'relForm') runRelation(e);
+  if (e.target.id === 'lookForm') runLookup(e);
 }
 
 /* ---------- Khởi động ---------- */

@@ -122,7 +122,8 @@ a { color: var(--gold-soft); }
 }
 .brand h1 { margin: 0; font-size: 1.05rem; }
 .app-ver { font-size: .62rem; font-weight: 500; letter-spacing: .02em; color: var(--muted); }
-.brand p { margin: 0; font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand p, .brand a#lunarToday { display: block; margin: 0; font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); text-decoration: none; }
+.brand a#lunarToday:hover { color: var(--gold); }
 .header-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .badge {
   font-size: .68rem; color: var(--muted); border: 1px solid var(--line);
@@ -178,7 +179,7 @@ a { color: var(--gold-soft); }
 
 .field { margin-bottom: 12px; }
 .field label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 5px; letter-spacing: .02em; }
-input[type="text"], input[type="search"], input[type="datetime-local"], input[type="date"], select, textarea {
+input[type="text"], input[type="search"], input[type="datetime-local"], input[type="date"], input[type="number"], select, textarea {
   width: 100%; padding: 11px 12px;
   background: var(--surface); color: var(--text);
   border: 1px solid var(--line); border-radius: 11px;
@@ -573,3 +574,7 @@ pre.vision {
 @media (max-width: 380px) {
   .tabbar a { font-size: .56rem; padding: 5px 1px 3px; }
 }
+
+/* ----- Tra cứu nhanh ----- */
+.quick-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.quick-links a { text-decoration: none; }

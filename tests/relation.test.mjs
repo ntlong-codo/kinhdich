@@ -9,7 +9,7 @@ import { TRIGRAMS } from '../assets/js/core.js';
 import { yearPillar } from '../assets/js/calendar.js';
 import {
   NAME_MODES, nameProfile, modeSum, trigramFromSum, hexMatrix, pairReading,
-  personInfo, coupleRoles, marriageCell, phaseCell, caoLyEntry, relationFacts,
+  personInfo, coupleRoles, marriageCell, phaseCell, caoLyEntry, relationFacts, napAmOf,
 } from '../assets/js/relation.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -125,6 +125,17 @@ test('ngũ hành nạp âm không dấu được chuẩn hoá để tra bảng',
   assert.ok(B.napAm.startsWith('Đất'));
   assert.equal(marriageCell(relation, B), relation.marriages['Thổ'].female[6]);
   assert.ok(marriageCell(relation, B));
+});
+
+test('tra hoa giáp: can chi, nạp âm, vòng 60, xung khắc', () => {
+  assert.equal(yearPillar(2026).canChi, 'Bính Ngọ');
+  assert.equal(yearPillar(1984).canChi, 'Giáp Tý');
+  const e = napAmOf(store, 'Giáp Tý');
+  assert.equal(e.element, 'Kim');
+  assert.equal(e.napAm, 'Vàng trong biển (Kim)');
+  assert.ok(e.xungKhac.includes('Mậu Ngọ'));
+  assert.equal(yearPillar(1984).index, 0);
+  assert.equal(napAmOf(store, 'Không Có'), null);
 });
 
 test('Cao Ly Đầu Hình: tra theo can chồng + chi vợ', () => {

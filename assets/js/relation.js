@@ -85,12 +85,18 @@ export function pairReading(nameA, nameB, mode, store) {
 
 /* ---------- Tra bảng hôn nhân ---------- */
 
-export function napAmOf(store, canChi) {
-  return (store.lthg || []).find((x) => x.canChi === canChi) || null;
-}
-
 // lthg.json lưu ngũ hành không dấu (Tho, Moc…) và 'Ð' kiểu Latinh — chuẩn hoá để hiển thị và tra bảng.
 const ELEMENT_FIX = { Kim: 'Kim', Moc: 'Mộc', Thuy: 'Thủy', Hoa: 'Hỏa', Tho: 'Thổ' };
+
+export function napAmOf(store, canChi) {
+  const e = (store.lthg || []).find((x) => x.canChi === canChi);
+  if (!e) return null;
+  return {
+    ...e,
+    napAm: String(e.napAm || '').replace(/Ð/g, 'Đ'),
+    element: ELEMENT_FIX[e.element] || e.element,
+  };
+}
 
 // Người cầm tinh: can chi của năm âm lịch.
 export function personInfo(store, { name, gender, canChi, lunar }) {
@@ -100,8 +106,8 @@ export function personInfo(store, { name, gender, canChi, lunar }) {
     name,
     gender: gender === 'female' ? 'female' : 'male',
     canChi, stem, branch, lunar,
-    napAm: entry ? String(entry.napAm || '').replace(/Ð/g, 'Đ') : '',
-    element: entry ? (ELEMENT_FIX[entry.element] || entry.element) : '',
+    napAm: entry ? entry.napAm : '',
+    element: entry ? entry.element : '',
   };
 }
 

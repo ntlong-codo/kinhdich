@@ -637,6 +637,48 @@ export function relationHTML({ pair, infoA, infoB, facts, topics = [], topicInde
   `;
 }
 
+/* ---------- Tra cứu ---------- */
+
+const WEEKDAY = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+function yearLookupHTML(info) {
+  if (!info) {
+    return `<div class="card"><h3>Hoa giáp · nạp âm</h3>
+      <p class="muted small">Nhập năm âm lịch (hoặc năm sinh sau Lập Xuân) để tra can chi và nạp âm.</p></div>`;
+  }
+  return `<div class="card">
+    <div class="card-title"><h3>Hoa giáp · năm ${esc(info.year)}</h3><span class="pill">Vòng ${info.index + 1}/60</span></div>
+    <div class="hex-info">
+      <div><h2 style="margin:0">${esc(info.canChi)}</h2>
+      <div style="margin-top:6px">${elementPill(info.element)} <span class="pill gold">${esc(info.napAm || '—')}</span></div></div>
+    </div>
+    ${info.entry && info.entry.xungKhac ? `<div class="note" style="margin-top:10px">Xung khắc: ${esc(info.entry.xungKhac)}</div>` : ''}
+    <div class="small muted" style="margin-top:8px">Can chi tính theo năm âm lịch; người sinh trước Lập Xuân thuộc năm trước.</div>
+  </div>`;
+}
+
+export function lookupHTML({ cal, yearInfo, linhso }) {
+  const d = cal.input;
+  const solar = `${WEEKDAY[d.getDay()]}, ${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const lunar = `${cal.lunar.day}/${cal.lunar.month}${cal.lunar.leap ? ' nhuận' : ''} · năm ${cal.lunar.year}`;
+  return `<div class="card">
+    <div class="card-title"><h3>Lịch âm & can chi</h3><span class="pill gold">${esc(cal.year.canChi)}</span></div>
+    <div class="kv"><span class="k">Dương lịch</span><span class="v">${esc(solar)}</span></div>
+    <div class="kv"><span class="k">Âm lịch</span><span class="v">${esc(lunar)}</span></div>
+    <div class="kv"><span class="k">Năm</span><span class="v">${esc(cal.year.canChi)}</span></div>
+    <div class="kv"><span class="k">Tháng</span><span class="v">${esc(cal.month.canChi)} · ${esc(cal.monthElement)}</span></div>
+    <div class="kv"><span class="k">Ngày</span><span class="v">${esc(cal.day.canChi)}</span></div>
+    <div class="kv"><span class="k">Giờ</span><span class="v">${esc(cal.hour.canChi)}</span></div>
+    <div class="kv"><span class="k">Tiết khí</span><span class="v">${esc(cal.term.name)}</span></div>
+    <div class="kv"><span class="k">Tuần không</span><span class="v">${esc(cal.xunKong.label)}</span></div>
+  </div>
+  ${yearLookupHTML(yearInfo)}
+  <div class="card">
+    <div class="card-title"><h3>Linh số 1–81</h3></div>
+    ${linhso ? linhsoHTML(linhso) : '<p class="muted small">Nhập số từ 1 đến 81 để xem lời linh số.</p>'}
+  </div>`;
+}
+
 export function hexItem(h) {  return `<button class="hex-item" data-action="pick-hex" data-hex="${h.id}">
     ${diagram(h, [], true)}
     <div><div class="n">Quẻ ${h.id}</div><div class="name">${esc(shortName(h))}</div></div>
