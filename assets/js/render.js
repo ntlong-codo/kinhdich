@@ -6,6 +6,7 @@ import { DUNG_THAN, buildBoard } from './liuyao.js';
 import { hexById } from './data.js';
 import { relationTargets, movingRule, LINE_NAMES, YONG } from './sodo.js';
 import { NAME_MODES } from './relation.js';
+import { highlightHTML } from './search.js';
 
 export function esc(v) {
   return String(v == null ? '' : v)
@@ -619,13 +620,23 @@ function relMarriageBlock({ facts }) {
 export function relationHTML({ pair, infoA, infoB, facts, topics = [], topicIndex = -1, texts }) {
   const mode = NAME_MODES.find((m) => m.key === pair.mode) || NAME_MODES[0];
   const topic = topicIndex >= 0 ? topics[topicIndex] : null;
+  const now = new Date();
+  const printDate = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
   return `
+  <div class="print-only print-head">
+    <h1>Quan hệ đôi · ${esc(infoA.name)} &amp; ${esc(infoB.name)}</h1>
+    <div class="print-sub">Kinh Dịch 2027 · in ngày ${printDate}</div>
+  </div>
   <div class="grid two rel-pair">
     ${relHexCard({ label: 'Người thứ nhất', person: infoA, hex: pair.hexA, bian: pair.bianA, moving: pair.moving, sum: pair.sumA, tri: pair.triA, texts })}
     ${relHexCard({ label: 'Người thứ hai', person: infoB, hex: pair.hexB, bian: pair.bianB, moving: pair.moving, sum: pair.sumB, tri: pair.triB, texts })}
   </div>
+  <div class="row no-print rel-actions">
+    <button type="button" class="btn small" data-action="rel-save">Lưu cặp này</button>
+    <button type="button" class="btn ghost small" data-action="rel-print">In / Lưu PDF</button>
+  </div>
   <div class="method-note">Cách xem tên: <strong>${esc(mode.label)}</strong> — ${esc(mode.note)} Tổng hai tên ${pair.sumA} + ${pair.sumB} = ${pair.sumA + pair.sumB}; hào động ${pair.moving} là hào chung cho cả hai quẻ.</div>
-  <div class="card">
+  <div class="card rel-topic-card${topic ? '' : ' no-topic'}">
     <div class="card-title"><h3>Luận theo chủ đề</h3></div>
     <select id="relTopicSel">
       <option value="-1">— Chọn chủ đề —</option>
@@ -744,4 +755,56 @@ function briefHTML(t) {
 export function bigHexSearchResults(hexes) {
   if (!hexes.length) return '<div class="empty">Không tìm thấy quẻ phù hợp.</div>';
   return `<div class="hex-grid">${hexes.map(hexItem).join('')}</div>`;
+}
+
+/* ---------- Tìm kiếm toàn văn ---------- */
+
+function searchHitHTML(href, head, matches, tokens) {
+  return `<a class="search-hit" href="${href}">
+    <div class="search-hit-head">${head}</div>
+    ${matches.map((m) => `<div class="search-hit-match"><span class="search-field">${esc(m.label)}:</span> ${highlightHTML(m.snippet, tokens, esc)}</div>`).join('')}
+  </a>`;
+}
+
+function searchHexName(id) {
+  const h = hexById(id);
+  return h ? shortName(h) : '';
+}
+
+export function searchResultsHTML(result, scope) {
+  const q = result.query;
+  const tokens = result.tokens || [];
+  if (!q) return '';
+  const note = (shown, total) => (total > shown ? `<div class="method-note">Hiển thị ${shown}/${total} kết quả — thêm từ khóa để thu hẹp.</div>` : '');
+  if (scope === 'hex') {
+    const total = result.counts.hex;
+    if (!total) return `<div class="card"><div class="empty">Không tìm thấy quẻ nào khớp “${esc(q)}”.</div></div>`;
+    return `<div class="card tight">
+      <div class="card-title"><h3>Quẻ · ${esc(q)}</h3><span class="pill gold">${total} kết quả</span></div>
+      <div class="search-list">${result.hex.map((d) => searchHitHTML(`#/que/${d.id}`,
+        `<span class="pill">Quẻ ${d.id}</span> <strong>${esc(d.name || searchHexName(d.id))}</strong>`, d.matches, tokens)).join('')}</div>
+      ${note(result.hex.length, total)}
+    </div>`;
+  }
+  if (scope === 'line') {
+    const total = result.counts.lines;
+    if (!total) return `<div class="card"><div class="empty">Không tìm thấy hào nào khớp “${esc(q)}”.</div></div>`;
+    return `<div class="card tight">
+      <div class="card-title"><h3>Hào 384 · ${esc(q)}</h3><span class="pill gold">${total} kết quả</span></div>
+      <div class="search-list">${result.lines.map((d) => searchHitHTML(`#/que/${d.hex}?line=${d.line}`,
+        `<span class="pill">Quẻ ${d.hex} · Hào ${d.line}</span> <strong>${esc(searchHexName(d.hex))}</strong>${d.grade ? ` <span class="muted small">${esc(d.grade)}</span>` : ''}`, d.matches, tokens)).join('')}</div>
+      ${note(result.lines.length, total)}
+    </div>`;
+  }
+  if (scope === 'topic') {
+    const total = result.counts.topics;
+    if (!total) return `<div class="card"><div class="empty">Không tìm thấy luận giải chủ đề nào khớp “${esc(q)}”.</div></div>`;
+    return `<div class="card tight">
+      <div class="card-title"><h3>Chủ đề · ${esc(q)}</h3><span class="pill gold">${total} kết quả</span></div>
+      <div class="search-list">${result.topics.map((d) => searchHitHTML(`#/que/${d.id}`,
+        `<span class="pill">Quẻ ${d.id}</span> <strong>${esc(searchHexName(d.id))}</strong> <span class="muted small">· ${esc(d.label)}</span>`, d.matches, tokens)).join('')}</div>
+      ${note(result.topics.length, total)}
+    </div>`;
+  }
+  return '';
 }

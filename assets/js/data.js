@@ -8,6 +8,8 @@ const store = {
   lthg: [],
   linhso: [],
   relation: null,
+  searchIndex: null,
+  searchLines: null,
   texts: null,
   topics: [],
   source: 'chưa nạp',
@@ -224,6 +226,19 @@ export async function loadRelation() {
   if (store.relation) return store.relation;
   store.relation = await getJSON('data/relation.json');
   return store.relation;
+}
+
+export async function loadSearchIndex() {
+  if (store.searchIndex) return store.searchIndex;
+  store.searchIndex = await getJSON('data/search.json');
+  return store.searchIndex;
+}
+
+export async function loadSearchLines() {
+  if (store.searchLines) return store.searchLines;
+  const [a, b] = await Promise.all([getJSON('data/search-lines-1.json'), getJSON('data/search-lines-2.json')]);
+  store.searchLines = { version: a.version, lines: [...a.lines, ...b.lines] };
+  return store.searchLines;
 }
 
 const lineCache = new Map();

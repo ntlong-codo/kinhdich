@@ -2,6 +2,7 @@
 
 import {
   loadCore, loadTexts, loadTopics, loadLinhso, loadLines, loadLthg, loadRelation,
+  loadSearchIndex, loadSearchLines,
   getStore, hexById, hexByBits, searchHex,
 } from './data.js';
 import { calendarInfo, solarToLunar, yearPillar } from './calendar.js';
@@ -12,10 +13,15 @@ import { APP_VERSION } from './version.js';
 import { buildBoard } from './liuyao.js';
 import { movingRule, relationTargets, LINE_NAMES } from './sodo.js';
 import { matrixSVG, mermaidCode } from './matrix.js';
-import { NAME_MODES, pairReading, personInfo, relationFacts, napAmOf } from './relation.js';
+import {
+  NAME_MODES, pairReading, personInfo, relationFacts, napAmOf,
+  savedPairEntry, upsertSavedPair, removeSavedPair, sanitizeSavedPairs,
+} from './relation.js';
+import { SEARCH_SCOPES, prepareSearch, runSearch } from './search.js';
 import {
   analysisHTML, boardHTML, bigHexSearchResults, hexDetailHTML, lineCompareHTML, lineDetailHTML,
   calendarPills, diagram, elementPill, esc, linhsoHTML, sodoHTML, relationHTML, relationTopicBody, lookupHTML,
+  searchResultsHTML,
 } from './render.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -26,7 +32,7 @@ const state = {
   result: null, topicIndex: -1,
   boardHexId: 1, boardMoving: [], boardTopicIndex: -1,
   sodoHexId: 1, sodoMoving: [], sodoDateStr: nowLocalInput(), sodoSeq: 0,
-  hexSearch: '', hexActive: null,
+  hexSearch: '', hexActive: null, hexScope: 'name', hexLine: null,
   numInput: '', numDateStr: nowLocalInput(), numDone: false,
   numMethod: 'tach-doi', numMoving: null, numAutoLine: null,
   numHexId: 0, numLine: null, numYong: 'Thế',
@@ -246,19 +252,74 @@ async function updateSodo() {
   }
 }
 
-/* ---------- 64 quẻ ---------- */
+/* ---------- 64 quẻ & tìm kiếm toàn văn ---------- */
+
+const searchCache = { hexPrepared: null, linePrepared: null };
+const SEARCH_PLACEHOLDER = {
+  name: 'Tìm theo tên, số quẻ, hành, nhị phân…',
+  full: 'Nhập từ khóa — không dấu vẫn tìm được…',
+};
+let searchSeq = 0;
+let searchTimer = null;
+
+function hexScopeInfo(scope) {
+  return SEARCH_SCOPES.find((s) => s.key === scope) || SEARCH_SCOPES[0];
+}
 
 function hexScreenHTML(activeId) {
+  const scope = state.hexScope;
+  const info = hexScopeInfo(scope);
+  const placeholder = scope === 'name' ? SEARCH_PLACEHOLDER.name : SEARCH_PLACEHOLDER.full;
   return `${banner()}
     <div class="card">
-      <div class="card-title"><h2>64 quẻ</h2><span class="pill">Chọn để xem</span></div>
-      <input type="search" id="hexSearch" placeholder="Tìm theo tên, số quẻ, hành, nhị phân…" value="${esc(state.hexSearch)}">
+      <div class="card-title"><h2>64 quẻ</h2><span class="pill">Tìm kiếm</span></div>
+      <div class="chips">${SEARCH_SCOPES.map((s) => `<button type="button" class="chip${scope === s.key ? ' active' : ''}" data-action="hex-scope" data-scope="${s.key}">${esc(s.label)}</button>`).join('')}</div>
+      <input type="search" id="hexSearch" placeholder="${esc(placeholder)}" value="${esc(state.hexSearch)}">
+      <div class="method-note" id="hexScopeNote">${esc(info.note)}</div>
     </div>
-    <div id="hexGrid">${bigHexSearchResults(searchHex(state.hexSearch))}</div>
+    <div id="hexGrid"${scope === 'name' ? '' : ' hidden'}>${scope === 'name' ? bigHexSearchResults(searchHex(state.hexSearch)) : ''}</div>
+    <div id="searchOut"${scope === 'name' ? ' hidden' : ''}></div>
     <div id="hexDetail">${activeId ? '<div class="loading">Đang nạp luận giải…</div>' : '<div class="card"><p class="muted">Chọn một quẻ để xem đại ý, sáu hào và các quẻ biến đổi.</p></div>'}</div>`;
 }
 
-async function showHexDetail(id) {
+async function ensureSearchPrepared(scope) {
+  if (scope === 'line') {
+    if (!searchCache.linePrepared) {
+      const idx = await loadSearchLines();
+      searchCache.linePrepared = prepareSearch({ lineIndex: idx });
+    }
+    return searchCache.linePrepared;
+  }
+  if (!searchCache.hexPrepared) {
+    const idx = await loadSearchIndex();
+    searchCache.hexPrepared = prepareSearch({ hexIndex: idx });
+  }
+  return searchCache.hexPrepared;
+}
+
+async function runFullSearch() {
+  const scope = state.hexScope;
+  const out = $('#searchOut');
+  if (!out || scope === 'name') return;
+  const seq = ++searchSeq;
+  const q = state.hexSearch.trim();
+  if (!q) {
+    out.innerHTML = `<div class="card"><p class="muted">Nhập từ khóa để tìm trong ${esc(hexScopeInfo(scope).label.toLowerCase())}. Không cần gõ dấu.</p></div>`;
+    return;
+  }
+  out.innerHTML = '<div class="loading">Đang tải chỉ mục tìm kiếm…</div>';
+  try {
+    const prepared = await ensureSearchPrepared(scope);
+    if (seq !== searchSeq || state.hexScope !== scope || !$('#searchOut')) return;
+    const res = runSearch(prepared, q, { scope });
+    $('#searchOut').innerHTML = searchResultsHTML(res, scope);
+  } catch (err) {
+    if (seq !== searchSeq || !$('#searchOut')) return;
+    $('#searchOut').innerHTML = `<div class="banner">Không tải được chỉ mục tìm kiếm: ${esc(err.message)}</div>`;
+  }
+}
+
+async function showHexDetail(id, activeLine = null) {
   state.hexActive = id;
   const box = $('#hexDetail');
   if (!box) return;
@@ -266,7 +327,7 @@ async function showHexDetail(id) {
   try {
     const [texts, lines] = await Promise.all([ensureTexts(), loadLines(id)]);
     if (state.hexActive !== id || !$('#hexDetail')) return;
-    box.innerHTML = hexDetailHTML(hexById(id), texts[String(id)], lines, null);
+    box.innerHTML = hexDetailHTML(hexById(id), texts[String(id)], lines, activeLine);
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
     box.innerHTML = `<div class="banner">Không tải được dữ liệu quẻ: ${esc(err.message)}</div>`;
@@ -804,6 +865,7 @@ function docHTML() {
       <li><strong>Bốn cách đếm tên theo workbook:</strong> Không Dấu (mỗi chữ 1), Có Dấu (+1 mỗi dấu thanh), Dấu và Nét (+ dấu mũ/trăng/óc và nét chữ đ), Thần Số Ai Cập (bảng quy đổi chữ cái của workbook). Tổng ÷ 8, dư 0 → 8: 1 Càn … 8 Khôn.</li>
       <li><strong>Khối hôn nhân:</strong> 3 đời vợ/chồng theo nạp âm năm sinh + giới tính + tháng sinh âm lịch; tháng phá sự nghiệp theo chi năm + tháng; Cao Ly Đầu Hình tra can chồng × chi vợ; Đại Kỵ Hiệp Hôn theo tuổi từng người; 5 mức Diễn đàn Tam Thế chỉ để tham khảo.</li>
       <li><strong>Lỗi nguồn đã sửa:</strong> bảng tháng dùng đúng bảng Nam/Nữ; chữ hoa có dấu được đếm đúng; mỗi người tự lấy quái từ tên mình thay vì trộn hai cách đếm của workbook.</li>
+      <li><strong>Lưu và in:</strong> nút “Lưu cặp này” cất tên, giới tính, ngày sinh, cách đếm và chủ đề vào localStorage của trình duyệt (tối đa 30 cặp, trùng tên + ngày sinh thì cập nhật); không gửi lên máy chủ. Nút “In / Lưu PDF” mở hộp thoại in với bản in gọn: mở sẵn mục Đại Kỵ, ẩn nút và biểu mẫu, có tiêu đề kèm ngày in.</li>
     </ul>
     <h3>8. Tra cứu</h3>
     <ul>
@@ -811,7 +873,13 @@ function docHTML() {
       <li><strong>Hoa giáp:</strong> năm âm lịch → can chi, nạp âm, vòng 60 và xung khắc. Người sinh trước Lập Xuân thuộc năm trước.</li>
       <li><strong>Linh số:</strong> tra trực tiếp 1–81 theo bộ linh số của workbook.</li>
     </ul>
-    <h3>9. Lưu ý</h3>
+    <h3>9. Tìm kiếm toàn văn</h3>
+    <ul>
+      <li>Tab <strong>64 quẻ</strong> có bốn phạm vi: <strong>Theo tên</strong> (lọc 64 quẻ), <strong>Quẻ</strong> (toàn bộ văn bản 64 quẻ), <strong>Hào 384</strong> (đại ý, dự báo, lời khuyên, linh số, tổng luận… của 384 hào) và <strong>Chủ đề</strong> (43 chủ đề luận giải).</li>
+      <li>Tìm không phân biệt hoa thường và <strong>không cần gõ dấu</strong> (“rong” khớp “Rồng”); nhiều từ khóa thì phải cùng xuất hiện trong một quẻ/hào. Kết quả tô sáng từ khóa, bấm vào mở thẳng quẻ (với hào thì mở sẵn hào đó).</li>
+      <li>Chỉ mục dựng sẵn bằng <code>node tools/build-search.mjs</code> thành <code>data/search.json</code> (quẻ + chủ đề) và <code>data/search-lines-1.json</code> + <code>data/search-lines-2.json</code> (384 hào); chỉ tải khi cần và được cache trong IndexedDB.</li>
+    </ul>
+    <h3>10. Lưu ý</h3>
     <ul>
       <li>Can chi tính theo múi giờ 7; tiết khí theo thuật toán Hồ Ngọc Đức.</li>
       <li>Số nét chữ Latin là quy ước gần đúng để tạo số, không phải bút thuận Hán tự.</li>
@@ -846,11 +914,84 @@ function relPersonFieldsHTML(side, legend, p) {
   </fieldset>`;
 }
 
+const REL_SAVED_KEY = 'kd-rel-saved-v1';
+
+function relSavedList() {
+  try {
+    const raw = localStorage.getItem(REL_SAVED_KEY);
+    return raw ? sanitizeSavedPairs(JSON.parse(raw)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function relWriteSaved(list) {
+  try { localStorage.setItem(REL_SAVED_KEY, JSON.stringify(list)); } catch { /* bộ nhớ bị chặn */ }
+}
+
+function relModeLabel(key) {
+  return (NAME_MODES.find((m) => m.key === key) || NAME_MODES[0]).label;
+}
+
+function relSavedHTML() {
+  const list = relSavedList();
+  if (!list.length) return '';
+  return `<div class="card tight rel-saved" id="relSaved">
+    <div class="card-title"><h3>Cặp đã lưu</h3><span class="pill">${list.length}</span></div>
+    <div class="rel-saved-list">${list.map((it, i) => {
+      const dates = it.a.date || it.b.date ? ` · ${esc(it.a.date || '—')} / ${esc(it.b.date || '—')}` : '';
+      return `<div class="rel-saved-row">
+        <button type="button" class="rel-saved-open" data-action="rel-open" data-idx="${i}">
+          <strong>${esc(it.a.name)} &amp; ${esc(it.b.name)}</strong>
+          <span class="muted small">${esc(relModeLabel(it.mode))}${dates}</span>
+        </button>
+        <button type="button" class="btn ghost small" data-action="rel-del" data-idx="${i}" aria-label="Xóa cặp ${esc(it.a.name)} và ${esc(it.b.name)}">Xóa</button>
+      </div>`;
+    }).join('')}</div>
+    <div class="small muted">Lưu trong trình duyệt này (localStorage), không gửi lên máy chủ.</div>
+  </div>`;
+}
+
+function relRefreshSaved() {
+  const wrap = $('#relSavedWrap');
+  if (wrap) wrap.innerHTML = relSavedHTML();
+}
+
+function relOpenSaved(idx) {
+  const it = relSavedList()[idx];
+  if (!it) return;
+  state.rel.mode = it.mode;
+  state.rel.topicIndex = Number.isInteger(it.topicIndex) ? it.topicIndex : -1;
+  state.rel.a = { ...it.a };
+  state.rel.b = { ...it.b };
+  const set = (id, v) => { const el = $(id); if (el) el.value = v; };
+  set('#relAName', it.a.name); set('#relAGender', it.a.gender); set('#relADate', it.a.date || '');
+  set('#relBName', it.b.name); set('#relBGender', it.b.gender); set('#relBDate', it.b.date || '');
+  $$('[data-action="rel-mode"]').forEach((b) => b.classList.toggle('active', b.dataset.key === state.rel.mode));
+  const note = $('#relModeNote');
+  if (note) note.textContent = (NAME_MODES.find((m) => m.key === state.rel.mode) || {}).note || '';
+  const sel = $('#relTopicSel');
+  if (sel) sel.value = String(state.rel.topicIndex);
+  runRelation(null);
+}
+
+function printRelation() {
+  if (!state.rel.done || !state.rel.result) { toast('Hãy xem quan hệ trước khi in.'); return; }
+  const root = $('#relOut');
+  if (!root) return;
+  const closed = [];
+  $$('details', root).forEach((d) => { if (!d.open) { closed.push(d); d.open = true; } });
+  const cleanup = () => closed.forEach((d) => { d.open = false; });
+  window.addEventListener('afterprint', cleanup, { once: true });
+  window.print();
+}
+
 function relScreenHTML() {
   const r = state.rel;
   const mode = NAME_MODES.find((m) => m.key === r.mode) || NAME_MODES[0];
   const topics = getStore().topics;
   return `${banner()}
+  <div id="relSavedWrap">${relSavedHTML()}</div>
   <form id="relForm" class="card" autocomplete="off">
     <div class="card-title"><h2>Quan hệ hai người</h2><span class="pill gold">Hai quẻ song song</span></div>
     <p class="muted small" style="margin-top:0">Nhập họ tên hai người để ra hai quẻ đối chiếu. Thêm ngày sinh dương lịch (tự đổi âm lịch, can chi) để mở khối hôn nhân: 3 đời vợ/chồng, Cao Ly Đầu Hình, Đại Kỵ Hiệp Hôn.</p>
@@ -998,7 +1139,10 @@ async function renderApp() {
     const date = r.params.get('date');
     if (date) state.sodoDateStr = date;
   }
-  if (r.name === 'que' && r.id) state.hexActive = r.id;
+  if (r.name === 'que') {
+    if (r.id) state.hexActive = r.id;
+    state.hexLine = r.id ? (Number(r.params.get('line')) || null) : null;
+  }
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.route === r.name));
   window.scrollTo({ top: 0 });
 
@@ -1018,7 +1162,8 @@ async function renderApp() {
       break;
     case 'que':
       $('#view').innerHTML = hexScreenHTML(state.hexActive);
-      if (state.hexActive) await showHexDetail(state.hexActive);
+      if (state.hexActive) await showHexDetail(state.hexActive, state.hexLine);
+      if (state.hexScope !== 'name') await runFullSearch();
       break;
     case 'day-so':
       $('#view').innerHTML = numberScreenHTML();
@@ -1193,6 +1338,56 @@ function onClick(e) {
     if (state.rel.done) runRelation(null, { scroll: false });
     return;
   }
+  if (act.dataset.action === 'rel-save') {
+    if (!state.rel.done || !state.rel.result) { toast('Hãy xem quan hệ trước khi lưu.'); return; }
+    const entry = savedPairEntry({ a: state.rel.a, b: state.rel.b, mode: state.rel.mode, topicIndex: state.rel.topicIndex });
+    const { list, updated } = upsertSavedPair(relSavedList(), entry);
+    relWriteSaved(list);
+    relRefreshSaved();
+    toast(updated ? 'Đã cập nhật cặp đã lưu.' : 'Đã lưu cặp đôi.');
+    return;
+  }
+  if (act.dataset.action === 'rel-del') {
+    const idx = Number(act.dataset.idx);
+    const list = relSavedList();
+    if (!Number.isInteger(idx) || !list[idx]) return;
+    relWriteSaved(removeSavedPair(list, idx));
+    relRefreshSaved();
+    toast('Đã xóa cặp đã lưu.');
+    return;
+  }
+  if (act.dataset.action === 'rel-open') {
+    relOpenSaved(Number(act.dataset.idx));
+    return;
+  }
+  if (act.dataset.action === 'rel-print') {
+    printRelation();
+    return;
+  }
+  if (act.dataset.action === 'hex-scope') {
+    const scope = act.dataset.scope;
+    if (!SEARCH_SCOPES.some((s) => s.key === scope) || scope === state.hexScope) return;
+    state.hexScope = scope;
+    $$('[data-action="hex-scope"]').forEach((b) => b.classList.toggle('active', b.dataset.scope === scope));
+    const info = hexScopeInfo(scope);
+    const note = $('#hexScopeNote');
+    if (note) note.textContent = info.note;
+    const input = $('#hexSearch');
+    if (input) input.placeholder = scope === 'name' ? SEARCH_PLACEHOLDER.name : SEARCH_PLACEHOLDER.full;
+    const grid = $('#hexGrid');
+    const out = $('#searchOut');
+    if (grid) grid.hidden = scope !== 'name';
+    if (out) out.hidden = scope === 'name';
+    clearTimeout(searchTimer);
+    if (scope === 'name') {
+      searchSeq += 1;
+      if (grid) grid.innerHTML = bigHexSearchResults(searchHex(state.hexSearch));
+      if (out) out.innerHTML = '';
+    } else {
+      runFullSearch();
+    }
+    return;
+  }
   if (act.dataset.action === 'line') { showLine(act); }
   if (act.dataset.action === 'num-mode') {
     const mode = act.dataset.mode === 'chuan' ? 'chuan' : 'sim';
@@ -1252,7 +1447,12 @@ function onClick(e) {
 function onInput(e) {
   if (e.target.id === 'hexSearch') {
     state.hexSearch = e.target.value;
-    $('#hexGrid').innerHTML = bigHexSearchResults(searchHex(state.hexSearch));
+    if (state.hexScope === 'name') {
+      $('#hexGrid').innerHTML = bigHexSearchResults(searchHex(state.hexSearch));
+      return;
+    }
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runFullSearch, 140);
   }
 }
 

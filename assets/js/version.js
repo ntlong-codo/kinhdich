@@ -1,4 +1,4 @@
 // Sinh bởi tools/release.mjs — không sửa tay.
 // Phiên bản hiển thị trên web và dùng cho quy trình phát hành.
-export const APP_VERSION = '2027.7.0';
-export const BUILD_DATE = '2026-12-15';
+export const APP_VERSION = '2027.8.0';
+export const BUILD_DATE = '2026-12-20';

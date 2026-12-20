@@ -10,6 +10,7 @@ import { yearPillar } from '../assets/js/calendar.js';
 import {
   NAME_MODES, nameProfile, modeSum, trigramFromSum, hexMatrix, pairReading,
   personInfo, coupleRoles, marriageCell, phaseCell, caoLyEntry, relationFacts, napAmOf,
+  SAVED_PAIR_LIMIT, savedPairEntry, sameSavedPair, upsertSavedPair, removeSavedPair, sanitizeSavedPairs,
 } from '../assets/js/relation.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -166,4 +167,66 @@ test('relationFacts: ghép đủ khối hôn nhân', () => {
   });
   assert.equal(none.caoLy, null);
   assert.equal(none.people[0].marriage, '');
+});
+
+test('lưu cặp đôi: làm sạch, chống trùng, cập nhật, giới hạn 30', () => {
+  const e = savedPairEntry({ a: { name: '  An ', gender: 'x', date: '1990-01-01' }, b: { name: 'Bình', gender: 'female', date: '' }, mode: 'bogus', topicIndex: 'nope' }, 1000);
+  assert.deepEqual(e.a, { name: 'An', gender: 'male', date: '1990-01-01' });
+  assert.deepEqual(e.b, { name: 'Bình', gender: 'female', date: '' });
+  assert.equal(e.mode, 'khong-dau');
+  assert.equal(e.topicIndex, -1);
+  assert.equal(e.at, 1000);
+
+  const first = savedPairEntry({ a: { name: 'An', gender: 'male', date: '1990-01-01' }, b: { name: 'Bình', gender: 'female', date: '' }, mode: 'co-dau', topicIndex: 24 }, 2000);
+  let list = [];
+  let r = upsertSavedPair(list, first);
+  assert.equal(r.updated, false);
+  assert.equal(r.list.length, 1);
+  list = r.list;
+
+  const sameAgain = savedPairEntry({ a: { name: 'An', gender: 'male', date: '1990-01-01' }, b: { name: 'Bình', gender: 'female', date: '' }, mode: 'than-so', topicIndex: 3 }, 3000);
+  r = upsertSavedPair(list, sameAgain);
+  assert.equal(r.updated, true);
+  assert.equal(r.list.length, 1);
+  assert.equal(r.list[0].mode, 'than-so');
+  assert.equal(r.list[0].topicIndex, 3);
+  list = r.list;
+
+  const other = savedPairEntry({ a: { name: 'Chi', gender: 'female', date: '' }, b: { name: 'Dũng', gender: 'male', date: '1985-05-05' }, mode: 'dau-net', topicIndex: -1 }, 4000);
+  r = upsertSavedPair(list, other);
+  assert.equal(r.updated, false);
+  assert.equal(r.list.length, 2);
+  assert.equal(r.list[0].b.name, 'Dũng');
+  list = r.list;
+  assert.equal(sameSavedPair(list[0], list[1]), false);
+
+  assert.equal(removeSavedPair(list, 0).length, 1);
+  assert.equal(removeSavedPair(list, 9).length, 2);
+  assert.equal(removeSavedPair(list, -1).length, 2);
+
+  const many = [];
+  for (let i = 0; i < 35; i++) {
+    const item = savedPairEntry({ a: { name: `A${i}`, gender: 'male', date: '' }, b: { name: `B${i}`, gender: 'female', date: '' }, mode: 'khong-dau' }, i);
+    many.push(item);
+  }
+  const acc = [];
+  let accList = [];
+  for (const item of many) {
+    accList = upsertSavedPair(accList, item).list;
+    acc.push(accList.length);
+  }
+  assert.equal(accList.length, SAVED_PAIR_LIMIT);
+  assert.equal(accList[0].a.name, 'A34');
+
+  const clean = sanitizeSavedPairs([
+    null, {}, { a: { name: '' }, b: { name: 'X' } },
+    { a: { name: ' An ', gender: 'male', date: '1990-01-01' }, b: { name: 'Bình', gender: 'female', date: '' }, mode: 'than-so', topicIndex: 5, at: 777 },
+    'rác',
+  ]);
+  assert.equal(clean.length, 1);
+  assert.equal(clean[0].a.name, 'An');
+  assert.equal(clean[0].mode, 'than-so');
+  assert.equal(clean[0].topicIndex, 5);
+  assert.equal(clean[0].at, 777);
+  assert.deepEqual(sanitizeSavedPairs('không phải mảng'), []);
 });

@@ -1,6 +1,6 @@
 # Kinh Dịch 2027
 
-**Phiên bản:** v2027.7.0 · [GitHub Releases](../../releases)
+**Phiên bản:** v2027.8.0 · [GitHub Releases](../../releases)
 
 Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook 2025–2026 và bổ sung những phần còn thiếu: **ngũ hành, hào động, lục thân, lục thú, thế ứng, tuần không, vượng suy, phục thần, quẻ biến**.
 
@@ -10,8 +10,9 @@ Bản web tĩnh (GitHub Pages) cho việc luận quẻ, dựng từ hai workbook
 - Nhập **hai chuỗi** (số điện thoại, năm sinh, họ tên…) → một quẻ, có hào động và quẻ biến.
 - **Bàn Lục Hào** cho 64 quẻ: nạp giáp, lục thân, lục thú, thế/ứng, tuần không, vượng suy theo tháng lệnh, phục thần.
 - **Sơ đồ quẻ**: mỗi nút đều vẽ hình quẻ — quẻ chủ, quẻ biến, đối ứng (đổi Nội/Ngoại), gương, tổng, **Complement (đảo cả sáu hào), Hỗ, Anti** và **6 phép chu kỳ Evolution +32 → CycleNext +1** của `DM64`; mỗi nút kèm số hào khác và quan hệ ngũ hành, luận hào động theo 7 quy tắc Chu Hy.
-- **Quan hệ** (tab mới): nhập họ tên hai người → hai quẻ song song (Nội người này × Ngoại người kia), hào động chung từ tổng hai tên; chọn 4 cách đếm tên của workbook — **Không Dấu**, **Có Dấu**, **Dấu và Nét**, **Thần Số Ai Cập**. Nhập thêm ngày sinh dương lịch (tự đổi âm lịch, can chi, nạp âm) để mở **khối hôn nhân**: **3 đời vợ/chồng** theo nạp âm + giới tính + tháng sinh âm, **tháng phá sự nghiệp bên vợ/chồng**, **Cao Ly Đầu Hình** (can chồng × chi vợ), **Đại Kỵ Hiệp Hôn** từng tuổi, kèm 5 mức **Diễn đàn Tam Thế** để tham khảo. Có chọn chủ đề luận giải chung cho cả hai quẻ.
+- **Quan hệ** (tab mới): nhập họ tên hai người → hai quẻ song song (Nội người này × Ngoại người kia), hào động chung từ tổng hai tên; chọn 4 cách đếm tên của workbook — **Không Dấu**, **Có Dấu**, **Dấu và Nét**, **Thần Số Ai Cập**. Nhập thêm ngày sinh dương lịch (tự đổi âm lịch, can chi, nạp âm) để mở **khối hôn nhân**: **3 đời vợ/chồng** theo nạp âm + giới tính + tháng sinh âm, **tháng phá sự nghiệp bên vợ/chồng**, **Cao Ly Đầu Hình** (can chồng × chi vợ), **Đại Kỵ Hiệp Hôn** từng tuổi, kèm 5 mức **Diễn đàn Tam Thế** để tham khảo. Có chọn chủ đề luận giải chung cho cả hai quẻ. Nút **Lưu cặp này** cất cặp đôi vào trình duyệt (localStorage, tối đa 30 cặp, bấm để mở lại); nút **In / Lưu PDF** in lá số đôi gọn gàng, mở sẵn Đại Kỵ và có tiêu đề kèm ngày in.
 - **Tra cứu** (bấm dòng lịch trên header hoặc thẻ “Tra cứu nhanh” ở trang Dãy số): đổi bất kỳ thời điểm dương lịch sang **âm lịch, can chi năm/tháng/ngày/giờ, tiết khí, tuần không**; tra **hoa giáp 60** theo năm (can chi, nạp âm, xung khắc) và tra trực tiếp **linh số 1–81**.
+- **Tìm kiếm toàn văn** (tab 64 quẻ): bốn phạm vi — **Theo tên**, **Quẻ** (toàn bộ văn bản 64 quẻ), **Hào 384** (đại ý, dự báo, lời khuyên, linh số, tổng luận… của 384 hào) và **Chủ đề** (43 chủ đề luận giải). Tìm không phân biệt hoa thường, **không cần gõ dấu**; nhiều từ khóa phải cùng có trong một quẻ/hào; kết quả tô sáng từ khóa, bấm vào mở thẳng quẻ (hào thì mở sẵn hào đó).
 - Lịch âm, can chi ngày/tháng/năm/giờ, tiết khí (múi giờ 7).
 - 384 hào từ, kèm đại ý, dự báo, lời khuyên, nguyên văn · Tượng viết, Hán-Việt · Dịch · Giảng (cột F–J của `DM384`), 43 chủ đề luận giải, 81 linh số, 60 hoa giáp.
 - **Linh số**: lấy 4 số cuối của dãy, chia vòng 80 (dư 0 → 80); dãy từ 81 trở lên rơi vào 1 thì dùng lời linh số 81 — linh số 1 chỉ dành riêng cho số 1. Khối kết quả hiện lời ngắn (tên, thơ) trên cùng; phần luận dài nằm sau nút **Mở nội dung luận**.
@@ -43,15 +44,16 @@ assets/js/
   sodo.js        sơ đồ quẻ (biến, đối ứng, gương, tổng) và quy tắc luận hào động
   numerology.js  15 phép số học, 2 chuỗi → quẻ
   compare.js     quan hệ giữa hai quẻ, biến đổi quẻ
-  relation.js    quan hệ hai người: đếm tên, cặp quẻ, tra bảng hôn nhân
+  relation.js    quan hệ hai người: đếm tên, cặp quẻ, tra bảng hôn nhân, lưu cặp đôi
+  search.js      tìm kiếm toàn văn: bỏ dấu, cắt đoạn trích, tô sáng từ khóa
   render.js      dựng HTML
   app.js         định tuyến, sự kiện
 apps-script/
   Code.gs        Web App API đọc Sheet 2027 (chỉ tab Kinh Dịch)
   Mermaid.gs     sinh mã Mermaid cho tab Ma_Tran
-data/            64 quẻ, văn bản, chủ đề, 384 hào, linh số, hoa giáp, quan hệ
+data/            64 quẻ, văn bản, chủ đề, 384 hào, linh số, hoa giáp, quan hệ, chỉ mục tìm kiếm
 tests/           node:test (engine + hợp đồng dữ liệu)
-tools/           serve.mjs, build-data.mjs, build-relation.mjs, export-sheet.mjs,
+tools/           serve.mjs, build-data.mjs, build-relation.mjs, build-search.mjs, export-sheet.mjs,
                  ui-shot.mjs, release.mjs, rollback.mjs, backup.mjs
 ```
 
@@ -77,6 +79,12 @@ Bảng hôn nhân của tab Quan hệ dựng riêng từ 2 tab `60-LTHG` + `Cao-
 
 ```bash
 node tools/build-relation.mjs ../2025.xlsx
+```
+
+Chỉ mục tìm kiếm toàn văn (`data/search.json` cho quẻ + chủ đề, `data/search-lines-1.json` + `data/search-lines-2.json` cho 384 hào) dựng lại từ các JSON trên (không cần workbook):
+
+```bash
+node tools/build-search.mjs
 ```
 
 ## Đưa lên GitHub Pages
@@ -221,7 +229,7 @@ Nếu GitHub Actions bị tắt: vào **Settings → Actions → General** bật
 ```bash
 npm test
 # hoặc
-node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs tests/matrix.test.mjs tests/numerology2.test.mjs tests/sodo.test.mjs tests/version.test.mjs
+node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs tests/matrix.test.mjs tests/numerology2.test.mjs tests/sodo.test.mjs tests/relation.test.mjs tests/search.test.mjs tests/version.test.mjs
 ```
 
 - `engine.test.mjs`: 64 quẻ/bát cung, nạp giáp, lục thân, ngũ hành, lịch âm (Tết 2024/2025), can chi, tuần không, bàn Lục Hào, 15 phép số học, quan hệ quẻ.
@@ -230,6 +238,8 @@ node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs tes
 - `mermaid.test.mjs`: ma trận Mermaid sinh đúng 37 cạnh, 33 cạnh tô màu, chỉ số `linkStyle` khớp nhóm màu.
 - `matrix.test.mjs`: mã Mermaid của web trùng byte với `Mermaid.gs`; dựng ma trận (End, End2, quẻ B đối ứng) và SVG có đủ nhãn quẻ chủ/đối ứng, cặp hào, hào đang xét.
 - `numerology2.test.mjs`: bản chuẩn v2 — Mai Hoa hai nửa (có/không giờ), Mai Hoa một số bắt buộc thời điểm, nhị phân Phục Hy (Khôn 0, Càn 63), và điều kiện sẵn dùng của từng phép.
+- `relation.test.mjs`: hợp đồng bảng hôn nhân, bốn cách đếm tên, ma trận 8×8, cặp quẻ, Cao Ly, hoa giáp và lưu cặp đôi (chống trùng, giới hạn 30, làm sạch dữ liệu).
+- `search.test.mjs`: chỉ mục tìm kiếm (64 quẻ, 384 hào, chủ đề), tìm không dấu, nhiều từ khóa, đoạn trích và tô sáng.
 - `version.test.mjs`: version đồng bộ giữa package, web, README; `Code.gs` không nhúng số phiên bản.
 
 ## Quyền riêng tư
@@ -237,5 +247,6 @@ node --test tests/engine.test.mjs tests/data.test.mjs tests/mermaid.test.mjs tes
 - API và dữ liệu repo **chỉ chứa văn bản Kinh Dịch**; không xuất cột ghi chú, số điện thoại, CCCD hay thông tin khách hàng.
 - Không thêm tab `Note`/`Ghi_Chu` vào `API_CFG.SHEETS`.
 - Không commit `*.xlsx`, ảnh chụp `.shots/`.
+- Tab Quan hệ chỉ lưu cặp đôi trong localStorage của chính trình duyệt người dùng (`kd-rel-saved-v1`), không gửi lên máy chủ hay GitHub; dữ liệu tìm kiếm chỉ là văn bản Kinh Dịch công khai.
 
 Kết quả luận quẻ mang tính tham khảo văn hóa, không thay thế quyết định thực tế.

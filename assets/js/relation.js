@@ -153,3 +153,58 @@ export function relationFacts({ A, B, relation }) {
     months: (relation && relation.months) || [],
   };
 }
+
+/* ---------- Lưu cặp đôi (localStorage) ---------- */
+
+export const SAVED_PAIR_LIMIT = 30;
+
+function cleanPerson(p) {
+  return {
+    name: String((p && p.name) || '').trim(),
+    gender: p && p.gender === 'female' ? 'female' : 'male',
+    date: String((p && p.date) || ''),
+  };
+}
+
+export function savedPairEntry({ a, b, mode, topicIndex = -1 }, now = Date.now()) {
+  return {
+    a: cleanPerson(a),
+    b: cleanPerson(b),
+    mode: NAME_MODES.some((m) => m.key === mode) ? mode : NAME_MODES[0].key,
+    topicIndex: Number.isInteger(topicIndex) ? topicIndex : -1,
+    at: now,
+  };
+}
+
+export function sameSavedPair(x, y) {
+  if (!x || !y || !x.a || !x.b || !y.a || !y.b) return false;
+  return x.a.name === y.a.name && x.b.name === y.b.name
+    && x.a.gender === y.a.gender && x.b.gender === y.b.gender
+    && (x.a.date || '') === (y.a.date || '') && (x.b.date || '') === (y.b.date || '');
+}
+
+export function upsertSavedPair(list, entry, limit = SAVED_PAIR_LIMIT) {
+  const arr = Array.isArray(list) ? list.filter((x) => x && x.a && x.b) : [];
+  const i = arr.findIndex((x) => sameSavedPair(x, entry));
+  if (i >= 0) {
+    arr[i] = { ...entry };
+    return { list: arr, updated: true };
+  }
+  arr.unshift({ ...entry });
+  return { list: arr.slice(0, limit), updated: false };
+}
+
+export function removeSavedPair(list, idx) {
+  const arr = Array.isArray(list) ? list.slice() : [];
+  if (!Number.isInteger(idx) || idx < 0 || idx >= arr.length) return arr;
+  arr.splice(idx, 1);
+  return arr;
+}
+
+export function sanitizeSavedPairs(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x) => x && x.a && x.b && cleanPerson(x.a).name && cleanPerson(x.b).name)
+    .map((x) => savedPairEntry(x, Number.isFinite(x.at) ? x.at : Date.now()))
+    .slice(0, SAVED_PAIR_LIMIT);
+}
