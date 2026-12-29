@@ -13,6 +13,7 @@ import { APP_VERSION } from './version.js';
 import { buildBoard } from './liuyao.js';
 import { movingRule, relationTargets, LINE_NAMES } from './sodo.js';
 import { matrixSVG, mermaidCode } from './matrix.js';
+import { matrix384PanelHTML, matrix384PanelsHTML } from './matrix384Panel.js';
 import {
   NAME_MODES, pairReading, personInfo, relationFacts, napAmOf,
   savedPairEntry, upsertSavedPair, removeSavedPair, sanitizeSavedPairs,
@@ -246,6 +247,11 @@ async function updateSodo() {
     ]);
     if (seq !== state.sodoSeq || !$('#sodoOut')) return;
     $('#sodoOut').innerHTML = sodoHTML({ ...base, texts, mainLines, bianLines, pending: false });
+    const m384 = $('#sodoM384');
+    if (m384 && moving.length) {
+      m384.innerHTML = await matrix384PanelsHTML(hex.id, moving);
+      if (seq !== state.sodoSeq) return;
+    }
   } catch (err) {
     if (seq !== state.sodoSeq || !$('#sodoOut')) return;
     $('#sodoOut').innerHTML = `<div class="banner">Không lập được sơ đồ: ${esc(err.message)}</div>`;
@@ -328,6 +334,10 @@ async function showHexDetail(id, activeLine = null) {
     const [texts, lines] = await Promise.all([ensureTexts(), loadLines(id)]);
     if (state.hexActive !== id || !$('#hexDetail')) return;
     box.innerHTML = hexDetailHTML(hexById(id), texts[String(id)], lines, activeLine);
+    if (activeLine) {
+      const panel = await matrix384PanelHTML(id, activeLine, { hrefs: true });
+      if (state.hexActive === id) box.insertAdjacentHTML('beforeend', panel);
+    }
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
     box.innerHTML = `<div class="banner">Không tải được dữ liệu quẻ: ${esc(err.message)}</div>`;
@@ -555,6 +565,7 @@ function numReadingHTML(main) {
   </div>`;
 }
 
+let numReadToken = 0;
 async function openReadLine(hexId, line, tag) {
   const out = $('#numReadOut');
   const hex = hexId ? hexById(Number(hexId)) : null;
@@ -564,12 +575,17 @@ async function openReadLine(hexId, line, tag) {
     out.innerHTML = `<p class="muted">${esc(tag)} là quẻ tĩnh — đọc thoán từ quẻ chủ ở phần luận giải bên dưới.</p>`;
     return;
   }
+  const token = ++numReadToken;
   out.innerHTML = `<div class="method-note">Đang tải hào ${n} của ${esc(tag)}…</div>`;
   try {
     const data = await loadLines(Number(hexId));
+    const panel = await matrix384PanelHTML(hexId, n);
+    if (token !== numReadToken) return;
     out.innerHTML = `<div class="num-read-head"><span class="pill gold">${esc(tag)}</span><span class="pill">${esc(shortNameOf(hex))} · hào ${n} (${LINE_NAMES[n]})</span></div>
-      ${lineDetailHTML(hex, n, data[String(n)])}`;
+      ${lineDetailHTML(hex, n, data[String(n)])}
+      ${panel}`;
   } catch (err) {
+    if (token !== numReadToken) return;
     out.innerHTML = `<p class="muted small">Không tải được hào: ${esc(err.message)}</p>`;
   }
 }
@@ -1241,6 +1257,7 @@ async function showLine(btn) {
     if (!out) return;
     out.innerHTML = lineDetailHTML(hexById(hexId), n, data[String(n)]);
     $$('#lineBox .chip').forEach((c) => c.classList.toggle('active', Number(c.dataset.line) === n));
+    out.insertAdjacentHTML('beforeend', await matrix384PanelHTML(hexId, n));
   } catch (err) {
     toast(`Không tải được hào: ${err.message}`);
   }

@@ -514,6 +514,7 @@ export function sodoHTML({ hex, moving = [], cal, dateStr = '', board, bianBoard
       <p>${esc(R.summary)}</p>
     </div>
     <div class="sodo-readings${R.refs.length > 1 ? ' many' : ' one'}">${readings}</div>
+    <div id="sodoM384"></div>
     <div class="row" style="margin-top:10px">
       <a class="btn small" href="#/ban-que/${hex.id}${moving.length ? `?lines=${moving.join(',')}` : ''}">Bàn Lục Hào</a>
       <a class="btn ghost small" href="#/que/${hex.id}">Chi tiết quẻ</a>

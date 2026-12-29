@@ -626,3 +626,18 @@ pre.vision {
   .pill { border-color: #b9b4a8 !important; color: #222 !important; background: #fff !important; }
   .method-note, .note { background: #fff !important; border-color: #b9b4a8 !important; }
 }
+
+/* ---------- Ma Trận 384 panel ---------- */
+.m384-panel { margin-top: 12px; }
+.m384-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 6px; }
+.m384-panel .pill { margin: 0; }
+.m384-table { font-size: .74rem; }
+.m384-table td { font-variant-numeric: tabular-nums; }
+.m384-table tr.m384-changed td { background: rgba(229, 72, 77, .07); color: var(--red); font-weight: 600; }
+.m384-lots { margin-top: 10px; }
+.num-read-out .m384-lots, .m384-panel .grid.two { grid-template-columns: 1fr; }
+@media (min-width: 700px) { .m384-panel .grid.two { grid-template-columns: 1fr 1fr; } }
+.m384-lot { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--surface3); }
+.m384-lot-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.m384-axes { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; }
+.m384-picker { margin-top: 10px; align-items: center; }
