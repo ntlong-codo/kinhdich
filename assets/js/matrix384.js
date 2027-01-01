@@ -148,12 +148,113 @@ export function dm384ExplicitAxes(text = '') {
   return [...map.values()].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
 }
 
+const MATRIX_BLOCK_SPLIT = /\n\s*\n/;
+const MATRIX_LOT_REF_RE = /Qu[eèéêẻẽẹế]?\s*(\d{1,3})|Là số\s*(\d{1,3})/gi;
+const MATRIX_EPIGRAPH_RE = /^Lời xưa[:\s]/i;
+const MATRIX_TRANSLATION_RE = /^\/[\s\S]*\/$/;
+const MATRIX_CREDIT_RE = /^\([\s\S]{10,}\)$/;
+const MATRIX_EXTRA_RE = /^(Lợi tam tài|Đức quẻ|Tình\.quận|Lời bình|Bình giải)[:\s]/i;
+const MATRIX_BODY_START_RE = /^(Qu[eèéêẻẽẹế]|Ma trận|Số \d)/;
+const MATRIX_STATE_RE = /^Qu[eèéêẻẽẹế]\w*\s*\d{1,3}\s*[,:.]?\s*([^.\n]{2,120})\./i;
+const MATRIX_LEAD_RE = /^Qu[eèéêẻẽẹế][^.]{0,40}\.\s*/i;
+const MATRIX_VERDICT_WORDS = ['đại cát', 'tiểu cát', 'cát', 'hung', 'bình', 'hanh thông', 'tu thân', 'bất lợi', 'đại hung'];
+const MATRIX_STATE_PHRASES = [
+  'thuần dương', 'thuần âm', 'âm dương thuận lý', 'âm dương bất hòa', 'vận động toàn diện',
+  'thuận lý', 'nghịch lý', 'bất hòa', 'hoàn hảo', 'chưa hoàn thành', 'chưa hoàn', 'đương cực',
+];
+
+/** Tìm cụm trạng thái ô ("thuần dương", "âm dương thuận lý chưa hoàn"…) khi nó không đứng đầu khối. */
+function findMatrixState(src, ownLot) {
+  const sentences = src.split(/(?<=[.;])\s+/);
+  const stripLead = (s) => s.replace(/\s+/g, ' ')
+    .replace(/^Qu[eèéêẻẽẹế]\s*\d{1,3}\s*[,:.]?\s*/i, '')
+    .replace(/[.,;:\s]+$/, '').slice(0, 120);
+  let best = null;
+  for (const phrase of MATRIX_STATE_PHRASES) {
+    for (let i = 0; i < sentences.length; i += 1) {
+      if (!sentences[i].toLowerCase().includes(phrase)) continue;
+      const cand = { text: stripLead(sentences[i]), own: Boolean(ownLot && new RegExp(`\\b${ownLot}\\b`).test(sentences[i])), index: i };
+      if (!best || (cand.own && !best.own) || (cand.own === best.own && cand.index < best.index)) best = cand;
+    }
+    if (best && best.own) break;
+  }
+  return best ? best.text : '';
+}
+
+/** Tách một hàng tab 384: lời xưa, bản dịch, trạng thái ô, luận giải, đoán, phụ chú, lá khác được nêu. */
+export function dm384MatrixParse(text = '', ownLot = 0) {
+  const src = String(text || '').replace(/\r\n/g, '\n').trim();
+  const out = {
+    epigraph: '', translation: '', state: '', verdicts: [], extras: [], analysis: [], credit: '',
+    lotsCited: [], foreignLots: [], unknownLots: [], selfLot: 0, lotSelfMatch: false,
+    axes: dm384ExplicitAxes(src),
+  };
+  if (!src) return out;
+
+  const refs = [...src.matchAll(MATRIX_LOT_REF_RE)].map((m) => Number(m[1] || m[2])).filter((n) => n > 0);
+  out.lotsCited = [...new Set(refs.filter((n) => n <= 384))];
+  out.unknownLots = [...new Set(refs.filter((n) => n > 384))];
+  out.foreignLots = out.lotsCited.filter((n) => ownLot && n !== ownLot);
+  out.lotSelfMatch = Boolean(ownLot && out.lotsCited.includes(ownLot));
+  out.selfLot = out.lotSelfMatch ? ownLot : (out.lotsCited[0] || 0);
+
+  const blocks = [];
+  for (const b of src.split(MATRIX_BLOCK_SPLIT).map((x) => x.trim()).filter(Boolean)) {
+    if (!out.credit && MATRIX_CREDIT_RE.test(b.replace(/\n/g, ' '))) {
+      out.credit = b.replace(/^\(|\)$/g, '').trim();
+      continue;
+    }
+    blocks.push(b);
+  }
+  const isTranslation = (b) => MATRIX_TRANSLATION_RE.test(b.replace(/\n/g, ' '));
+  const opensAsVerse = !blocks.length || MATRIX_EPIGRAPH_RE.test(blocks[0]) || !MATRIX_BODY_START_RE.test(blocks[0]);
+  let body = opensAsVerse ? blocks.length : 0;
+  for (let i = 1; opensAsVerse && i < blocks.length; i += 1) {
+    if (isTranslation(blocks[i])) continue;
+    if (MATRIX_BODY_START_RE.test(blocks[i])) { body = i; break; }
+  }
+  for (const b of blocks.slice(0, body)) {
+    if (isTranslation(b)) {
+      out.translation = `${out.translation} ${b.replace(/^\/+|\/+$/g, '')}`.trim();
+      continue;
+    }
+    const verse = b.replace(MATRIX_EPIGRAPH_RE, '').replace(/^["“”]+|["“”]+$/g, '').trim();
+    out.epigraph = out.epigraph ? `${out.epigraph}\n${verse}` : verse;
+  }
+
+  let firstProse = '';
+  for (let i = body; i < blocks.length; i += 1) {
+    const block = blocks[i];
+    if (MATRIX_EXTRA_RE.test(block)) {
+      out.extras.push({ title: block.split('\n')[0].slice(0, 40), text: block });
+      continue;
+    }
+    const isQuẻBlock = /^Qu[eèéêẻẽẹế]/.test(block);
+    const stateHit = isQuẻBlock && !out.state ? block.match(MATRIX_STATE_RE) : null;
+    if (stateHit) out.state = stateHit[1].trim().replace(/[,.;]+$/, '');
+    if (i === body) firstProse = block;
+    if (isQuẻBlock && i > body && !stateHit
+      && MATRIX_VERDICT_WORDS.some((w) => new RegExp(`\\b${w}\\b`, 'i').test(block))) {
+      out.verdicts.push(block.replace(/\s*\n\s*/g, ' ').trim());
+      continue;
+    }
+    out.analysis.push(block);
+  }
+  if (!out.state && firstProse) {
+    const m = firstProse.replace(MATRIX_LEAD_RE, '').match(/^([^.\n]{3,110})\./);
+    out.state = m ? m[1].trim() : '';
+  }
+  if (!out.state) out.state = findMatrixState(src, ownLot);
+  return out;
+}
+
 export function dm384LotInfo(lot, matrixText = '') {
   const cell = dm384CellFromLot(Number(lot));
   const digits = String(cell.lot).split('').map(Number);
   const oddCount = digits.filter((d) => d % 2 === 1).length;
   const evenCount = digits.filter((d) => d !== 0 && d % 2 === 0).length;
   const zeroCount = digits.filter((d) => d === 0).length;
+  const parsed = dm384MatrixParse(matrixText, cell.lot);
   return {
     lot: cell.lot,
     hexId: cell.hexId,
@@ -164,7 +265,8 @@ export function dm384LotInfo(lot, matrixText = '') {
     evenCount,
     zeroCount,
     hasZero: zeroCount > 0,
-    explicitAxes: dm384ExplicitAxes(matrixText),
+    explicitAxes: parsed.axes,
+    parse: parsed,
     matrixText: String(matrixText || ''),
   };
 }

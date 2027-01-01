@@ -14,6 +14,7 @@ import { buildBoard } from './liuyao.js';
 import { movingRule, relationTargets, LINE_NAMES } from './sodo.js';
 import { matrixSVG, mermaidCode } from './matrix.js';
 import { matrix384PanelHTML, matrix384PanelsHTML } from './matrix384Panel.js';
+import { hexFocusHTML } from './hexFocus.js';
 import {
   NAME_MODES, pairReading, personInfo, relationFacts, napAmOf,
   savedPairEntry, upsertSavedPair, removeSavedPair, sanitizeSavedPairs,
@@ -333,10 +334,10 @@ async function showHexDetail(id, activeLine = null) {
   try {
     const [texts, lines] = await Promise.all([ensureTexts(), loadLines(id)]);
     if (state.hexActive !== id || !$('#hexDetail')) return;
-    box.innerHTML = hexDetailHTML(hexById(id), texts[String(id)], lines, activeLine);
     if (activeLine) {
-      const panel = await matrix384PanelHTML(id, activeLine, { hrefs: true });
-      if (state.hexActive === id) box.insertAdjacentHTML('beforeend', panel);
+      box.innerHTML = await hexFocusHTML(id, activeLine);
+    } else {
+      box.innerHTML = hexDetailHTML(hexById(id), texts[String(id)], lines, activeLine);
     }
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
@@ -1157,7 +1158,8 @@ async function renderApp() {
   }
   if (r.name === 'que') {
     if (r.id) state.hexActive = r.id;
-    state.hexLine = r.id ? (Number(r.params.get('line')) || null) : null;
+    const line = Number(r.params.get('line'));
+    state.hexLine = r.id && line >= 1 && line <= 6 ? line : null;
   }
   $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.route === r.name));
   window.scrollTo({ top: 0 });
@@ -1403,6 +1405,14 @@ function onClick(e) {
     } else {
       runFullSearch();
     }
+    return;
+  }
+  if (act.dataset.action === 'focus-toggle') {
+    const card = act.closest('.hx-focus-more');
+    const list = [...(card?.querySelectorAll('details') || [])];
+    const open = list.some((d) => !d.open);
+    list.forEach((d) => { d.open = open; });
+    act.textContent = open ? act.dataset.closeLabel : act.dataset.openLabel;
     return;
   }
   if (act.dataset.action === 'line') { showLine(act); }

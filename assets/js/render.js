@@ -7,6 +7,7 @@ import { hexById } from './data.js';
 import { relationTargets, movingRule, LINE_NAMES, YONG } from './sodo.js';
 import { NAME_MODES } from './relation.js';
 import { highlightHTML } from './search.js';
+import { hexagramArtSVG } from './hexArt.js';
 
 export function esc(v) {
   return String(v == null ? '' : v)
@@ -706,7 +707,7 @@ export function hexDetailHTML(h, texts, lines, activeLine) {
   };
   return `<div class="card">
     <div class="hex-main">
-      <div>${diagram(h, [])}</div>
+      <div>${hexagramArtSVG(h, { id: h.id, className: 'hx-art-svg', title: fullName(h) })}</div>
       <div class="hex-info">
         <div class="muted small">Quẻ ${h.id} · ${esc(h.binary)}</div>
         <h2>${esc(shortName(h))}</h2>
@@ -745,7 +746,7 @@ export function hexDetailHTML(h, texts, lines, activeLine) {
   </div>`;
 }
 
-function briefHTML(t) {
+export function briefHTML(t) {
   const fields = [
     ['Cách cục', t.meaning], ['Hình tượng', t.image], ['Thoán từ', t.thoan],
     ['Đoán', t.chiem], ['Lời khuyên', t.advice], ['Ứng hợp', t.ungHop],
